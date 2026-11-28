@@ -10,3 +10,7 @@ sami
 Huda
 infobars
 swiftshader
+chatbots
+deepchat
+Deepchat
+DeepChat
