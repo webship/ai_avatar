@@ -9,8 +9,9 @@ use Drupal\avatar\AvatarReply;
 /**
  * Turns a model's text into what an avatar says and does.
  *
- * A reply may start with one gesture in brackets, such as "[nod]", and end
- * with "[look]" when the avatar would like to see something. Markdown is
+ * A reply may start with one gesture in brackets, such as "[nod]", end with
+ * "[look]" when the avatar would like to see something, and carry
+ * "[fly:Tasks]" when it flies over the page to point at a place. Markdown is
  * dropped: the words are spoken.
  */
 class ReplyParser {
@@ -28,6 +29,10 @@ class ReplyParser {
         $gesture = $candidate;
       }
       $text = substr($text, strlen($match[0]));
+    }
+    if (preg_match('/\[fly:([^\]]{1,80})\]/i', $text, $fly)) {
+      $actions['fly'] = trim($fly[1]);
+      $text = (string) preg_replace('/\s*\[fly:[^\]]{1,80}\]\s*/i', ' ', $text);
     }
     if (preg_match('/\s*\[look\]\s*$/i', $text)) {
       $actions['camera'] = 'ask';

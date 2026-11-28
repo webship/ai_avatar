@@ -82,6 +82,9 @@ phpunit (next major):
     WEBSHIP_REPORT_DISABLE: "1"
     _BUILD_DIR: "/tmp/site-build"
     SITE_PACKAGE: "drupal/cms:^2"
+    # The versions AvatarBuilder maps (THREE_VERSION, THREE_VRM_VERSION).
+    THREE_VERSION: "0.185.1"
+    THREE_VRM_VERSION: "3.5.5"
     INSTALL_PROFILE: "drupal_cms_installer"
     DRUSH_BIN: "$_BUILD_DIR/vendor/bin/drush"
   rules:
@@ -121,6 +124,11 @@ phpunit (next major):
     - git clone --depth 1 -b 1.0.x https://git.drupalcode.org/project/avatar.git /tmp/avatar
     - composer config repositories.avatar '{"type":"path","url":"/tmp/avatar","options":{"symlink":false}}'
     - composer require "drupal/ai_avatar:*@dev" "drupal/avatar:*@dev" drush/drush "twig/twig:<3.30" --with-all-dependencies --no-interaction --no-progress
+    # The avatar's 3D libraries from the site itself, in /libraries: the
+    # suite blocks requests to other hosts (CDNs too) to keep runs hermetic.
+    - mkdir -p web/libraries/three web/libraries/three-vrm
+    - curl -fsSL "https://registry.npmjs.org/three/-/three-${THREE_VERSION}.tgz" | tar -xz -C web/libraries/three --strip-components=1
+    - curl -fsSL "https://registry.npmjs.org/@pixiv/three-vrm/-/three-vrm-${THREE_VRM_VERSION}.tgz" | tar -xz -C web/libraries/three-vrm --strip-components=1
     - mkdir -pv $_BUILD_DIR/web/sites/default/files $_BUILD_DIR/web/sites/simpletest
     - chmod -R 777 $_BUILD_DIR/web/sites/default/files $_BUILD_DIR/web/sites/simpletest
     - rm -rf /var/www/html && ln -s $_BUILD_DIR/web /var/www/html

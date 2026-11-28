@@ -99,3 +99,29 @@
     outline: 3px solid var(--ai-avatar-accent);
   }
 }
+
+/* Flying over the page. */
+.ai-avatar-flyer {
+  position: fixed;
+  z-index: 500;
+  width: 180px;
+  height: 220px;
+  cursor: grab;
+  touch-action: none;
+}
+.ai-avatar-flyer:active {
+  cursor: grabbing;
+}
+.ai-avatar-flyer .ai-avatar__canvas {
+  width: 100%;
+  height: 100%;
+}
+.ai-avatar--away .ai-avatar__stage {
+  visibility: hidden;
+}
+.ai-avatar-pointed {
+  transition: outline-color 0.3s;
+  border-radius: 4px;
+  outline: 3px solid var(--ai-avatar-accent, #0678be);
+  outline-offset: 4px;
+}

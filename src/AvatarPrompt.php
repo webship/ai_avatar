@@ -84,6 +84,14 @@ class AvatarPrompt {
       $parts[] = $about;
     }
 
+    $places = array_slice(array_values(array_filter(array_map('strval', $turn->page['places'] ?? []))), 0, 20);
+    if ($abilities['moves'] && $places) {
+      $title = trim((string) ($turn->page['title'] ?? ''));
+      $parts[] = ($title !== '' ? sprintf('The person is on the page "%s". ', $title) : '')
+        . 'You can fly over the page and point at one of its places: ' . implode(', ', $places)
+        . '. To show one, end your answer with [fly:<the place, exactly as written>].';
+    }
+
     if ($abilities['memories']) {
       $parts[] = 'When someone tells you something worth remembering about a person you know, such as a birthday, a test or a favorite thing, use the avatar_remember tool and say that you will remember it. Never keep passwords, addresses, phone numbers, health or money details. To learn about a person, use avatar_person; to meet someone new, use avatar_who.';
     }

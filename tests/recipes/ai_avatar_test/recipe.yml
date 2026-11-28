@@ -1,5 +1,5 @@
 name: 'AI Avatar test fixtures'
-description: 'Sets up the AI Avatar acceptance suite: the Echo test provider of Drupal AI as the default chat model, the Druplicon with the Drupal AI chat mind, and the "Avatar talker" role.'
+description: 'Sets up the AI Avatar acceptance suite: the Echo test provider of Drupal AI as the default chat model, the Druplicon with the Drupal AI chat mind, a Drupal AI chatbot with the Druplicon on the account pages, and the "Avatar talker" role.'
 type: Testing
 # Every module a config action below changes is listed: recipe validation
 # does not count modules that come in as dependencies.
@@ -7,7 +7,11 @@ install:
   - avatar
   - ai
   - ai_test
+  - ai_chatbot
   - ai_avatar
+  - block
+  - canvas
+  - system
 config:
   strict: false
   # A recipe installs a module's simple configuration only; the Druplicon is
@@ -37,3 +41,56 @@ config:
         label: 'Avatar talker'
       grantPermissions:
         - 'talk to avatars'
+        - 'access deepchat api'
+    # Drupal CMS draws its pages with a Drupal Canvas page variant and
+    # Mercury's page regions, where blocks of the block layout do not show:
+    # the pages here go through the block layout, drawn with Gin, as the
+    # Avatar Space site templates do.
+    canvas.settings:
+      simpleConfigUpdate:
+        default_page_variant: null
+    system.theme:
+      simpleConfigUpdate:
+        default: gin
+    # The Drupal AI chatbot with the Druplicon, always open, on the account
+    # pages.
+    block.block.avatar_chatbot:
+      placeBlockInDefaultTheme:
+        id: avatar_chatbot
+        plugin: ai_deepchat_block
+        region: {  }
+        default_region: content
+        weight: 100
+        settings:
+          id: ai_deepchat_block
+          label: Druplicon
+          label_display: '0'
+          provider: ai_chatbot
+          bot_name: Druplicon
+          bot_image: ''
+          use_username: 0
+          default_username: ''
+          use_avatar: 0
+          default_avatar: ''
+          first_message: 'Hello! I am the Druplicon.'
+          loading_message: ''
+          agent_delegation_message: ''
+          stream: 0
+          toggle_state: open
+          width: 100%
+          height: 520px
+          placement: sidebar
+          show_copy_icon: true
+          collapse_minimal: false
+          style_file: 'module:ai_chatbot:bard.yml'
+          disable_csrf: false
+          chat_processor_plugin: ai_avatar
+          plugin_configuration:
+            avatar: druplicon
+          expansion_method: expand
+          load_strategy: eager
+        visibility:
+          request_path:
+            id: request_path
+            negate: false
+            pages: '/user/*'

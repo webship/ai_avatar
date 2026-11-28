@@ -36,6 +36,13 @@ block of the AI Chatbot module, part of Drupal AI):
    to bottom, and the page moves over to make room (on a narrow screen it
    goes back into the page). Set its width with `--ai-avatar-dock-width`.
 
+When the avatar may move, **Fly** takes it out of the chat to fly over the
+page, where people can drag it, and **Land** brings it back. Each message
+tells the mind the places of the page (menu links, headings, and elements
+marked with a `data-avatar-place` attribute); an answer that names one ends
+with `[fly:<place>]`, and the avatar flies there and points at it. People who
+ask for reduced motion see it move without the flight.
+
 The chatbot does not pass uploaded files to chat processors yet, so camera
 pictures go with the request's contexts; the avatar's import map is attached
 to the page, because the chatbot block is streamed after the page's head.

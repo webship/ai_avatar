@@ -162,16 +162,51 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
 
     $contexts = $input->getRequestMetadataValue('contexts');
     $images = $this->pictures($avatar, is_array($contexts) ? ($contexts['avatar_images'] ?? []) : []);
-    $turn = new AvatarTurn($avatar, mb_substr($message, 0, 2000), $images, $history, NULL, $this->languageManager->getCurrentLanguage()->getId());
+    $turn = new AvatarTurn(
+      $avatar,
+      mb_substr($message, 0, 2000),
+      $images,
+      $history,
+      NULL,
+      $this->languageManager->getCurrentLanguage()->getId(),
+      $this->page(is_array($contexts) ? ($contexts['avatar_page'] ?? []) : []),
+    );
     $reply = $this->minds->getMind($avatar)->respond($turn);
 
     // The gesture and the wish to look travel as bracketed cues; the chatbot
     // script of this module takes them out of what people read.
     $text = ($reply->gesture !== '' ? '[' . $reply->gesture . '] ' : '') . $reply->text;
+    if (!empty($reply->actions['fly'])) {
+      $text .= ' [fly:' . $reply->actions['fly'] . ']';
+    }
     if (!empty($reply->actions['camera'])) {
       $text .= ' [look]';
     }
     return new ChatOutput(new ChatMessage('assistant', $text), [], []);
+  }
+
+  /**
+   * Reads the page the person is on: its title and its places.
+   *
+   * @return array{title: string, places: string[]}
+   *   At most 20 places of at most 80 characters, plain text.
+   */
+  protected function page(mixed $sent): array {
+    if (!is_array($sent)) {
+      return ['title' => '', 'places' => []];
+    }
+    $clean = static function (mixed $text, int $length): string {
+      $text = is_scalar($text) ? (string) $text : '';
+      return mb_substr(trim((string) preg_replace('/[\[\]<>\x00-\x1f]+/u', ' ', $text)), 0, $length);
+    };
+    $places = [];
+    foreach (array_slice(is_array($sent['places'] ?? NULL) ? $sent['places'] : [], 0, 20) as $place) {
+      $place = $clean($place, 80);
+      if ($place !== '' && !in_array($place, $places, TRUE)) {
+        $places[] = $place;
+      }
+    }
+    return ['title' => $clean($sent['title'] ?? '', 200), 'places' => $places];
   }
 
   /**

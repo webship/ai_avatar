@@ -5,16 +5,19 @@
  *
  * The DeepChat block of the AI Chatbot module talks to the "Avatar" chat
  * processor of this module. Its answers start with the avatar's gesture in
- * brackets ("[nod]") and may end with "[look]"; this script takes them out of
- * what people read, makes the gesture and speaks the words. A camera turns on
- * only when the person presses its button, after the browser asks them; a
- * badge shows while it is on, a picture goes with a message only when they
- * press "Look", and nothing is recorded.
+ * brackets ("[nod]") and may end with "[look]" or "[fly:<place>]"; this
+ * script takes them out of what people read, makes the gesture and speaks the
+ * words. A camera turns on only when the person presses its button, after the
+ * browser asks them; a badge shows while it is on, a picture goes with a
+ * message only when they press "Look", and nothing is recorded. "Fly" takes
+ * the avatar out of the chat to fly over the page, where it can be dragged;
+ * when an answer names a place of the page, it flies there and points at it.
  */
 ((Drupal, drupalSettings) => {
   const VOWELS = { a: 'aa', e: 'ee', i: 'ih', o: 'oh', u: 'ou', y: 'ih' };
   const CUE = /^(\s*(?:<p>)?\s*)\[([a-z]{2,16})\]\s*/i;
   const LOOK = /\s*\[look\]\s*/gi;
+  const FLY = /\s*\[fly:([^\]]{1,80})\]\s*/i;
 
   /**
    * Whether this browser can draw in 3D.
@@ -54,6 +57,76 @@
     button.addEventListener('click', action);
     parent.append(button);
     return button;
+  }
+
+  /**
+   * Whether the person asked their system for reduced motion.
+   *
+   * @return {boolean}
+   *   TRUE to keep still.
+   */
+  function reducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  /**
+   * Returns the places of the page the avatar can fly to.
+   *
+   * @return {string[]}
+   *   Menu links, headings and marked regions, at most 20.
+   */
+  function pagePlaces() {
+    const names = [];
+    const outside = (element) =>
+      !element.closest(
+        '.chat-container, #toolbar-administration, .ai-avatar-flyer',
+      );
+    document
+      .querySelectorAll(
+        '[data-avatar-place], nav a, main h1, main h2, main h3, h1, h2',
+      )
+      .forEach((element) => {
+        const name = (element.dataset.avatarPlace || element.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 80);
+        if (name && outside(element) && !names.includes(name)) {
+          names.push(name);
+        }
+      });
+    return names.slice(0, 20);
+  }
+
+  /**
+   * Finds the element of a place the avatar was asked to fly to.
+   *
+   * @param {string} name
+   *   The place, as the mind wrote it.
+   *
+   * @return {HTMLElement|null}
+   *   The element, or NULL.
+   */
+  function findPlace(name) {
+    const wanted = name.trim().toLowerCase();
+    const candidates = [
+      ...document.querySelectorAll('[data-avatar-place], nav a, h1, h2, h3'),
+    ].filter(
+      (element) =>
+        !element.closest(
+          '.chat-container, #toolbar-administration, .ai-avatar-flyer',
+        ),
+    );
+    const text = (element) =>
+      (element.dataset.avatarPlace || element.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    return (
+      candidates.find((element) => text(element) === wanted) ||
+      candidates.find((element) => text(element).startsWith(wanted)) ||
+      candidates.find((element) => text(element).includes(wanted)) ||
+      null
+    );
   }
 
   /**
@@ -123,6 +196,13 @@
           }
         });
       }
+      if (this.abilities.moves) {
+        this.flyButton = makeButton(tools, Drupal.t('Fly'), () =>
+          this.flyer ? this.land() : this.takeOff(),
+        );
+        // It flies once the stage is drawn in 3D.
+        this.flyButton.hidden = true;
+      }
       if (
         this.abilities.cameras > 0 &&
         this.abilities.canUseCameras &&
@@ -163,6 +243,9 @@
           moves: Boolean(this.abilities.moves) && !still,
         });
         this.panel.classList.add('ai-avatar--ready');
+        if (this.flyButton) {
+          this.flyButton.hidden = false;
+        }
         this.stage.gesture('appear');
       } catch (error) {
         // eslint-disable-next-line no-console
@@ -181,6 +264,12 @@
         this.stopSpeaking();
         if (this.stage) {
           this.stage.gesture('think');
+        }
+        if (outgoing.body && this.flyButton) {
+          outgoing.body.contexts = {
+            ...(outgoing.body.contexts || {}),
+            avatar_page: { title: document.title, places: pagePlaces() },
+          };
         }
         const pictures = this.pictures();
         if (pictures.length && outgoing.body) {
@@ -208,6 +297,11 @@
           if (cue) {
             [, , gesture] = cue;
             value = cue[1] + value.slice(cue[0].length);
+          }
+          const fly = value.match(FLY);
+          if (fly) {
+            value = value.replace(FLY, ' ');
+            setTimeout(() => this.flyToPlace(fly[1]), 400);
           }
           if (LOOK.test(value)) {
             value = value.replace(LOOK, ' ');
@@ -395,6 +489,183 @@
         tile.classList.add('ai-avatar__feed--flash');
       });
       return stills;
+    }
+
+    // Flying over the page.
+
+    takeOff() {
+      if (this.flyer || !this.stage || !this.flyButton) {
+        return;
+      }
+      const from = this.canvas.getBoundingClientRect();
+      const flyer = document.createElement('div');
+      flyer.className = 'ai-avatar-flyer';
+      flyer.style.left = `${from.left}px`;
+      flyer.style.top = `${from.top}px`;
+      document.body.append(flyer);
+      flyer.append(this.canvas);
+      this.flyer = flyer;
+      this.panel.classList.add('ai-avatar--away');
+      this.flyButton.textContent = Drupal.t('Land');
+      this.flyButton.setAttribute('aria-pressed', 'true');
+      this.drag();
+      const x = Math.min(window.innerWidth - 220, from.right + 40);
+      this.flyTo(x, Math.max(80, from.top - 20));
+      this.wander();
+    }
+
+    land() {
+      if (!this.flyer) {
+        return;
+      }
+      clearTimeout(this.wanderTimer);
+      const home = this.panel
+        .querySelector('.ai-avatar__stage')
+        .getBoundingClientRect();
+      this.flyTo(home.left, home.top).then(() => {
+        this.panel.querySelector('.ai-avatar__stage').append(this.canvas);
+        this.flyer.remove();
+        this.flyer = null;
+        this.panel.classList.remove('ai-avatar--away');
+        this.flyButton.textContent = Drupal.t('Fly');
+        this.flyButton.setAttribute('aria-pressed', 'false');
+      });
+    }
+
+    /**
+     * Flies the avatar to a point of the window.
+     *
+     * @param {number} x
+     *   The left of the avatar, in pixels.
+     * @param {number} y
+     *   The top of the avatar, in pixels.
+     *
+     * @return {Promise}
+     *   Resolved when it is there.
+     */
+    flyTo(x, y) {
+      const { flyer } = this;
+      if (!flyer) {
+        return Promise.resolve();
+      }
+      const left = Math.max(
+        0,
+        Math.min(window.innerWidth - flyer.offsetWidth, x),
+      );
+      const top = Math.max(
+        0,
+        Math.min(window.innerHeight - flyer.offsetHeight, y),
+      );
+      const startLeft = flyer.offsetLeft;
+      const startTop = flyer.offsetTop;
+      const distance = Math.hypot(left - startLeft, top - startTop);
+      if (reducedMotion() || distance < 4) {
+        flyer.style.left = `${left}px`;
+        flyer.style.top = `${top}px`;
+        return Promise.resolve();
+      }
+      const duration = Math.min(2200, 500 + distance * 1.4);
+      this.stage.flying(true);
+      return new Promise((resolve) => {
+        const start = performance.now();
+        const step = (now) => {
+          const k = Math.min(1, (now - start) / duration);
+          const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+          // A gentle arc, as a flight would make.
+          const lift = Math.sin(k * Math.PI) * Math.min(80, distance / 4);
+          flyer.style.left = `${startLeft + (left - startLeft) * e}px`;
+          flyer.style.top = `${startTop + (top - startTop) * e - lift}px`;
+          if (k < 1) {
+            requestAnimationFrame(step);
+          } else {
+            this.stage.flying(false);
+            resolve();
+          }
+        };
+        requestAnimationFrame(step);
+      });
+    }
+
+    async flyToPlace(name) {
+      const place = findPlace(name);
+      if (!place || !this.stage || !this.flyButton) {
+        return;
+      }
+      if (!this.flyer) {
+        this.takeOff();
+      }
+      place.scrollIntoView({
+        block: 'center',
+        behavior: reducedMotion() ? 'auto' : 'smooth',
+      });
+      await new Promise((resolve) => {
+        setTimeout(resolve, reducedMotion() ? 0 : 450);
+      });
+      const box = place.getBoundingClientRect();
+      const width = this.flyer.offsetWidth;
+      const height = this.flyer.offsetHeight;
+      const top = box.top + box.height / 2 - height / 2;
+      // Beside the place, on the side that leaves the chat uncovered.
+      const chat = (
+        this.chat.closest('.chat-container') || this.block
+      ).getBoundingClientRect();
+      const clear = (left) =>
+        left >= 0 &&
+        left + width <= window.innerWidth &&
+        (left >= chat.right ||
+          left + width <= chat.left ||
+          top >= chat.bottom ||
+          top + height <= chat.top);
+      const side = [box.left - width - 8, box.right + 8].find(clear);
+      await this.flyTo(side === undefined ? box.right + 8 : side, top);
+      this.stage.gesture('point');
+      place.classList.add('ai-avatar-pointed');
+      setTimeout(() => place.classList.remove('ai-avatar-pointed'), 2600);
+      this.wander();
+    }
+
+    wander() {
+      clearTimeout(this.wanderTimer);
+      if (reducedMotion() || !this.flyer) {
+        return;
+      }
+      this.wanderTimer = setTimeout(() => {
+        if (this.flyer && !this.dragging) {
+          const margin = 40;
+          const x =
+            margin +
+            Math.random() *
+              (window.innerWidth - this.flyer.offsetWidth - margin * 2);
+          const y =
+            80 +
+            Math.random() *
+              (window.innerHeight - this.flyer.offsetHeight - 120);
+          this.flyTo(x, y);
+        }
+        this.wander();
+      }, 18000);
+    }
+
+    drag() {
+      const { flyer } = this;
+      flyer.addEventListener('pointerdown', (event) => {
+        this.dragging = true;
+        flyer.setPointerCapture(event.pointerId);
+        const dx = event.clientX - flyer.offsetLeft;
+        const dy = event.clientY - flyer.offsetTop;
+        const move = (e) => {
+          flyer.style.left = `${e.clientX - dx}px`;
+          flyer.style.top = `${e.clientY - dy}px`;
+        };
+        const up = () => {
+          this.dragging = false;
+          flyer.removeEventListener('pointermove', move);
+          flyer.removeEventListener('pointerup', up);
+          this.wander();
+        };
+        flyer.addEventListener('pointermove', move);
+        flyer.addEventListener('pointerup', up);
+      });
     }
 
     pause() {

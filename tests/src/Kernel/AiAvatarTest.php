@@ -107,6 +107,12 @@ final class AiAvatarTest extends KernelTestBase {
     $reply = $parser->parse('[dance] Hello there.');
     $this->assertSame('', $reply->gesture);
     $this->assertSame('Hello there.', $reply->text);
+
+    // A wish to fly to a place of the page.
+    $reply = $parser->parse('[point] There are the tasks. [fly:Tasks]');
+    $this->assertSame('point', $reply->gesture);
+    $this->assertSame(['fly' => 'Tasks'], $reply->actions);
+    $this->assertSame('There are the tasks.', $reply->text);
   }
 
   /**
@@ -134,6 +140,16 @@ final class AiAvatarTest extends KernelTestBase {
     // So does a mind set for children, whoever talks.
     $brief = $prompt->build(new AvatarTurn($this->avatar, 'Hi'), ['audience' => 'children']);
     $this->assertStringContainsString('A child may be listening', $brief);
+
+    // On a page with places, an avatar that moves may fly to one of them.
+    $page = ['title' => 'Our family', 'places' => ['Family', 'Tasks']];
+    $brief = $prompt->build(new AvatarTurn($this->avatar, 'Hi', page: $page));
+    $this->assertStringContainsString('The person is on the page "Our family".', $brief);
+    $this->assertStringContainsString('You can fly over the page and point at one of its places: Family, Tasks.', $brief);
+    $this->assertStringNotContainsString('fly over the page', $prompt->build(new AvatarTurn($this->avatar, 'Hi')));
+    $this->avatar->setAbilities(['moves' => FALSE] + $this->avatar->getAbilities())->save();
+    $brief = $prompt->build(new AvatarTurn($this->avatar, 'Hi', page: $page));
+    $this->assertStringNotContainsString('fly over the page', $brief);
   }
 
   /**
@@ -172,6 +188,20 @@ final class AiAvatarTest extends KernelTestBase {
     $output = $processor->execute();
     // The echo provider repeats the first message the mind sends it.
     $this->assertStringContainsString('Hello world! Input: Hi.', $output->getNormalized()->getText());
+
+    // A wish to fly comes back after the words, as a cue for the chatbot. The
+    // echo provider repeats the person's words, cue and all.
+    $flying = \Drupal::service('plugin.manager.ai.chat_processor')->createInstance('ai_avatar', ['avatar' => 'family']);
+    $input = new ChatInput([new ChatMessage('user', 'Show me the tasks [fly:Tasks]')]);
+    $page = [
+      'title' => 'Our family',
+      'places' => ['Family', 'Tasks', '<b>[x]</b>'],
+    ];
+    $input->setRequestMetadataValue('contexts', ['avatar_page' => $page]);
+    $flying->setInput($input);
+    $text = $flying->execute()->getNormalized()->getText();
+    $this->assertStringEndsWith(' [fly:Tasks]', $text);
+    $this->assertSame(1, substr_count($text, '[fly:'));
 
     // Without an avatar, it says so.
     $empty = \Drupal::service('plugin.manager.ai.chat_processor')->createInstance('ai_avatar', ['avatar' => 'missing']);
