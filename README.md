@@ -30,7 +30,11 @@ block of the AI Chatbot module, part of Drupal AI):
    speaks the answer and makes its gesture, and the person can press *Camera*
    and *Look* to show it something.
 3. For a sidebar, choose the placement **In its region, always open**: the
-   chat stays in the block's region instead of floating.
+   chat stays in the block's region instead of floating, and in view while
+   the page scrolls. Or choose **Docked on the left of the page, always
+   open**: the chat takes the left of the page, under the toolbar, from top
+   to bottom, and the page moves over to make room (on a narrow screen it
+   goes back into the page). Set its width with `--ai-avatar-dock-width`.
 
 The chatbot does not pass uploaded files to chat processors yet, so camera
 pictures go with the request's contexts; the avatar's import map is attached

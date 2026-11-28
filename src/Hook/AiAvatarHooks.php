@@ -41,6 +41,7 @@ final class AiAvatarHooks {
     $block = $form_state->getFormObject()->getEntity();
     if ($block->getPluginId() === 'ai_deepchat_block' && isset($form['settings']['styling']['placement'])) {
       $form['settings']['styling']['placement']['#options']['sidebar'] = $this->t('In its region, always open (for a sidebar)');
+      $form['settings']['styling']['placement']['#options']['left'] = $this->t('Docked on the left of the page, always open');
     }
   }
 
@@ -85,7 +86,7 @@ final class AiAvatarHooks {
   #[Hook('block_view_ai_deepchat_block_alter')]
   public function deepChatBlockViewAlter(array &$build, BlockPluginInterface $block): void {
     $configuration = $block->getConfiguration();
-    if (($configuration['placement'] ?? '') === 'sidebar') {
+    if (in_array($configuration['placement'] ?? '', ['sidebar', 'left'], TRUE)) {
       $build['#attached']['library'][] = 'ai_avatar/chatbot_inline';
     }
     if (($configuration['chat_processor_plugin'] ?? '') !== 'ai_avatar') {
