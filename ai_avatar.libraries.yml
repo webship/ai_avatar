@@ -1,0 +1,16 @@
+chatbot:
+  version: VERSION
+  js:
+    js/chatbot.js: {}
+  css:
+    component:
+      css/chatbot.css: {}
+  dependencies:
+    - core/drupal
+    - core/drupalSettings
+
+chatbot_inline:
+  version: VERSION
+  css:
+    component:
+      css/chatbot-inline.css: {}

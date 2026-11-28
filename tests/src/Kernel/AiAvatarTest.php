@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\ai_avatar\Kernel;
 
+use Drupal\ai\OperationType\Chat\ChatInput;
+use Drupal\ai\OperationType\Chat\ChatMessage;
 use Drupal\avatar\AvatarTurn;
 use Drupal\avatar\Entity\Avatar;
 use Drupal\field\Entity\FieldConfig;
@@ -151,6 +153,31 @@ final class AiAvatarTest extends KernelTestBase {
 
     $reply = $mind->respond(new AvatarTurn($this->avatar, 'What is a fraction?'));
     $this->assertStringContainsString('Input: What is a fraction?', $reply->text);
+  }
+
+  /**
+   * The Avatar chat processor answers a DeepChat conversation through the mind.
+   */
+  public function testChatProcessor(): void {
+    $processor = \Drupal::service('plugin.manager.ai.chat_processor')->createInstance('ai_avatar', ['avatar' => 'family']);
+    $this->assertFalse($processor->allowsImages());
+    $this->assertSame([], $processor->getMessageHistory());
+    $input = new ChatInput([
+      new ChatMessage('user', 'Hi.'),
+      new ChatMessage('assistant', 'Hello! How can I help?'),
+      new ChatMessage('user', 'What is a fraction?'),
+    ]);
+    $input->setRequestMetadataValue('contexts', ['avatar_images' => ['not a picture']]);
+    $processor->setInput($input);
+    $output = $processor->execute();
+    // The echo provider repeats the first message the mind sends it.
+    $this->assertStringContainsString('Hello world! Input: Hi.', $output->getNormalized()->getText());
+
+    // Without an avatar, it says so.
+    $empty = \Drupal::service('plugin.manager.ai.chat_processor')->createInstance('ai_avatar', ['avatar' => 'missing']);
+    $empty->setInput(new ChatInput([new ChatMessage('user', 'Hi.')]));
+    $this->assertSame('This chat has no avatar yet.', $empty->execute()->getNormalized()->getText());
+    $this->assertFalse($empty->access(\Drupal::currentUser())->isAllowed());
   }
 
   /**

@@ -1,0 +1,27 @@
+/**
+ * @file
+ * A Drupal AI chatbot that stays in its region, always open: the "In its
+ * region" placement, for a sidebar.
+ */
+.ai-deepchat.chat-container.sidebar {
+  position: static;
+  z-index: auto;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  transform: none;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgb(0, 0, 0, 0.12);
+}
+.ai-deepchat.chat-container.sidebar .chat-element,
+.ai-deepchat.chat-container.sidebar.chat-collapsed .chat-element {
+  display: block;
+  width: 100%;
+  min-width: 0 !important;
+}
+.ai-deepchat.chat-container.sidebar .ai-deepchat--header {
+  cursor: default;
+}
+.ai-deepchat.chat-container.sidebar .toggle-icon {
+  display: none;
+}

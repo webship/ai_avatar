@@ -28,3 +28,11 @@ avatar.mind_settings.ai_assistant:
     audience:
       type: string
       label: 'Who talks to it: everyone or children'
+
+ai_chat_processor.configuration.ai_avatar:
+  type: ai_chat_processor.configuration_base
+  label: 'Avatar chat processor'
+  mapping:
+    avatar:
+      type: string
+      label: 'Avatar'

@@ -1,0 +1,217 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\ai_avatar\Plugin\ChatProcessor;
+
+use Drupal\ai\Attribute\ChatProcessor;
+use Drupal\ai\Base\ChatProcessorBase;
+use Drupal\ai\OperationType\Chat\ChatMessage;
+use Drupal\ai\OperationType\Chat\ChatOutput;
+use Drupal\avatar\AvatarMindManager;
+use Drupal\avatar\AvatarTurn;
+use Drupal\avatar\Entity\AvatarInterface;
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Session\AccountProxyInterface;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+
+/**
+ * Talks through an avatar in the Drupal AI chatbot (DeepChat).
+ *
+ * The DeepChat block sends the conversation here; the avatar's mind answers it
+ * with the people the avatar knows, what it remembers and the camera pictures
+ * shown to it. The answer starts with the avatar's gesture in brackets, which
+ * the chatbot script of this module takes out, so the avatar above the chat
+ * makes it while it speaks the words.
+ */
+#[ChatProcessor(
+  id: 'ai_avatar',
+  label: new TranslatableMarkup('Avatar'),
+  description: new TranslatableMarkup('Talks through an avatar: its mind answers, with the people it knows, what it remembers and the camera pictures shown to it; the avatar above the chat speaks and moves.'),
+)]
+final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFactoryPluginInterface {
+
+  use StringTranslationTrait;
+
+  /**
+   * The largest camera picture, in bytes, after decoding.
+   */
+  private const MAX_IMAGE_BYTES = 2_000_000;
+
+  /**
+   * The entity type manager.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * The mind plugin manager.
+   */
+  protected AvatarMindManager $minds;
+
+  /**
+   * The current user.
+   */
+  protected AccountProxyInterface $currentUser;
+
+  /**
+   * The language manager.
+   */
+  protected LanguageManagerInterface $languageManager;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->minds = $container->get('plugin.manager.avatar_mind');
+    $instance->currentUser = $container->get('current_user');
+    $instance->languageManager = $container->get('language_manager');
+    return $instance;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function defaultConfiguration(): array {
+    return ['avatar' => ''];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function buildConfigurationForm(array $form, FormStateInterface $form_state): array {
+    $options = [];
+    foreach ($this->entityTypeManager->getStorage('avatar')->loadMultiple() as $avatar) {
+      $options[$avatar->id()] = $avatar->label();
+    }
+    $form['avatar'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Avatar'),
+      '#options' => $options,
+      '#default_value' => $this->configuration['avatar'] ?? '',
+      '#required' => TRUE,
+      '#description' => $this->t("The avatar shows above the chat, speaks its answers and moves. Its mind answers: choose an AI Assistant or a chat model on the avatar's page."),
+    ];
+    return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function submitConfigurationForm(array &$form, FormStateInterface $form_state): void {
+    $this->configuration['avatar'] = (string) $form_state->getValue('avatar');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function access(AccountInterface $account): AccessResultInterface {
+    $avatar = $this->loadAvatar();
+    return $avatar ? $avatar->access('view', $account, TRUE) : AccessResult::forbidden();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function allowsImages(): bool {
+    // Camera pictures come from the avatar's own camera, through the request
+    // contexts: the chatbot does not pass uploaded files to processors yet.
+    return FALSE;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getMessageHistory(): array {
+    // A new page starts a new conversation: nothing is kept between pages.
+    return [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function doExecute(): ChatOutput {
+    $input = $this->getInput();
+    if (!$input) {
+      throw new \InvalidArgumentException('Input must be set before execution.');
+    }
+    $avatar = $this->loadAvatar();
+    if (!$avatar) {
+      return new ChatOutput(new ChatMessage('assistant', (string) $this->t('This chat has no avatar yet.')), [], []);
+    }
+
+    $messages = $input->getMessages();
+    $last = array_pop($messages);
+    $message = $last instanceof ChatMessage && $last->getRole() === 'user' ? trim($last->getText()) : '';
+    $history = [];
+    foreach (array_slice($messages, -20) as $entry) {
+      $text = trim(strip_tags($entry->getText()));
+      if ($text !== '') {
+        $history[] = ['role' => $entry->getRole() === 'user' ? 'person' : 'avatar', 'text' => mb_substr($text, 0, 2000)];
+      }
+    }
+
+    $contexts = $input->getRequestMetadataValue('contexts');
+    $images = $this->pictures($avatar, is_array($contexts) ? ($contexts['avatar_images'] ?? []) : []);
+    $turn = new AvatarTurn($avatar, mb_substr($message, 0, 2000), $images, $history, NULL, $this->languageManager->getCurrentLanguage()->getId());
+    $reply = $this->minds->getMind($avatar)->respond($turn);
+
+    // The gesture and the wish to look travel as bracketed cues; the chatbot
+    // script of this module takes them out of what people read.
+    $text = ($reply->gesture !== '' ? '[' . $reply->gesture . '] ' : '') . $reply->text;
+    if (!empty($reply->actions['camera'])) {
+      $text .= ' [look]';
+    }
+    return new ChatOutput(new ChatMessage('assistant', $text), [], []);
+  }
+
+  /**
+   * Loads the avatar of this chat.
+   */
+  protected function loadAvatar(): ?AvatarInterface {
+    $id = (string) ($this->configuration['avatar'] ?? '');
+    if ($id === '') {
+      return NULL;
+    }
+    $avatar = $this->entityTypeManager->getStorage('avatar')->load($id);
+    return $avatar instanceof AvatarInterface ? $avatar : NULL;
+  }
+
+  /**
+   * Decodes the camera pictures that came with the message, when allowed.
+   *
+   * @return array<int, array{mime: string, data: string}>
+   *   JPEG, PNG or WebP pictures, at most one per camera the avatar allows.
+   */
+  protected function pictures(AvatarInterface $avatar, mixed $sent): array {
+    $cameras = (int) $avatar->getAbility('cameras');
+    if (!is_array($sent) || !$sent || $cameras < 1 || !$this->currentUser->hasPermission('use avatar cameras')) {
+      return [];
+    }
+    $pictures = [];
+    foreach (array_slice($sent, 0, $cameras) as $url) {
+      if (!is_string($url) || !preg_match('#^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$#', $url, $match)) {
+        continue;
+      }
+      $data = base64_decode($match[2], TRUE);
+      if ($data === FALSE || $data === '' || strlen($data) > self::MAX_IMAGE_BYTES) {
+        continue;
+      }
+      $info = @getimagesizefromstring($data);
+      if ($info && ($info['mime'] ?? '') === $match[1]) {
+        $pictures[] = ['mime' => $match[1], 'data' => $data];
+      }
+    }
+    return $pictures;
+  }
+
+}

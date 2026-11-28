@@ -18,6 +18,24 @@ the people they talk with.
   [AI Agent Modes](https://www.drupal.org/project/ai_agent_modes) can steer it
   (Homework help, Plan the week...). It does not pass camera pictures.
 
+## In the Drupal AI chatbot
+
+The avatar is the face, voice and eyes of the Drupal AI chatbot (the DeepChat
+block of the AI Chatbot module, part of Drupal AI):
+
+1. Place an *AI DeepChat Chatbot* block and choose the **Avatar** chat
+   processor, then the avatar.
+2. The block shows the avatar above the chat. The avatar's mind answers (a
+   chat model or an AI Assistant, chosen on the avatar's page), the avatar
+   speaks the answer and makes its gesture, and the person can press *Camera*
+   and *Look* to show it something.
+3. For a sidebar, choose the placement **In its region, always open**: the
+   chat stays in the block's region instead of floating.
+
+The chatbot does not pass uploaded files to chat processors yet, so camera
+pictures go with the request's contexts; the avatar's import map is attached
+to the page, because the chatbot block is streamed after the page's head.
+
 ## The avatar tools
 
 Function call plugins in the *Avatar* group, for the chat mind and for AI
