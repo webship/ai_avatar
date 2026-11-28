@@ -1,7 +1,11 @@
 name: 'AI Avatar test fixtures'
 description: 'Sets up the AI Avatar acceptance suite: the Echo test provider of Drupal AI as the default chat model, the Druplicon with the Drupal AI chat mind, and the "Avatar talker" role.'
 type: Testing
+# Every module a config action below changes is listed: recipe validation
+# does not count modules that come in as dependencies.
 install:
+  - avatar
+  - ai
   - ai_test
   - ai_avatar
 config:

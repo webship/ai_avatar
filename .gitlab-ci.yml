@@ -131,6 +131,9 @@ phpunit (next major):
     - export DRUPAL_ADMIN_USER=webmaster AVATAR_TALKER_USER=avatar_talker DRUPAL_AUTHENTICATED_USER=authenticated_user
     - export DRUPAL_ADMIN_PASS=$(openssl rand -hex 12) AVATAR_TALKER_PASS=$(openssl rand -hex 12) DRUPAL_AUTHENTICATED_PASS=$(openssl rand -hex 12)
     - $DRUSH_BIN --root=$_BUILD_DIR/web site:install $INSTALL_PROFILE --db-url=$SIMPLETEST_DB --account-name=webmaster --account-pass="$DRUPAL_ADMIN_PASS" --account-mail=webmaster@example.test --site-name="Avatar" -y | grep -v "/user/reset/"
+    # The Drupal CMS installer names the first account itself: make it the
+    # webmaster of the suite, with the password from this job's environment.
+    - $DRUSH_BIN --root=$_BUILD_DIR/web php:eval '$u = \Drupal\user\Entity\User::load(1); $u->setUsername("webmaster"); $u->setEmail("webmaster@example.test"); $u->setPassword(getenv("DRUPAL_ADMIN_PASS")); $u->activate(); $u->save();'
     # The Echo test provider lives in Drupal AI's test modules.
     - chmod u+w $_BUILD_DIR/web/sites/default/settings.php
     - echo "\$settings['extension_discovery_scan_tests'] = TRUE;" >> $_BUILD_DIR/web/sites/default/settings.php
