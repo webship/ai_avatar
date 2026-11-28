@@ -85,7 +85,7 @@ class AvatarPrompt {
     }
 
     if ($abilities['memories']) {
-      $parts[] = 'When someone tells you something worth remembering about a person you know, such as a birthday, a test or a favourite thing, use the avatar_remember tool and say that you will remember it. Never keep passwords, addresses, phone numbers, health or money details. To learn about a person, use avatar_person; to meet someone new, use avatar_who.';
+      $parts[] = 'When someone tells you something worth remembering about a person you know, such as a birthday, a test or a favorite thing, use the avatar_remember tool and say that you will remember it. Never keep passwords, addresses, phone numbers, health or money details. To learn about a person, use avatar_person; to meet someone new, use avatar_who.';
     }
 
     $children = ($settings['audience'] ?? 'everyone') === 'children'

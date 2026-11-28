@@ -15,7 +15,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
   id: 'ai_avatar:remember',
   function_name: 'avatar_remember',
   name: 'Avatar: remember something about a person',
-  description: 'Keeps a short note about a person you know, such as a birthday, a test or a favourite thing. Never for passwords, addresses, phone numbers, health or money details.',
+  description: 'Keeps a short note about a person you know, such as a birthday, a test or a favorite thing. Never for passwords, addresses, phone numbers, health or money details.',
   group: 'avatar',
   context_definitions: [
     'name' => new ContextDefinition(

@@ -115,8 +115,12 @@ phpunit (next major):
     - composer config prefer-stable true
     - composer config allow-plugins true -n
     - composer config repositories.ai_avatar '{"type":"path","url":"'"$CI_PROJECT_DIR"'","options":{"symlink":true}}'
-    - composer config repositories.avatar vcs https://git.drupalcode.org/project/avatar.git
-    - composer require "drupal/ai_avatar:*@dev" "drupal/avatar:1.0.x-dev" drush/drush "twig/twig:<3.30" --with-all-dependencies --no-interaction --no-progress
+    # Avatar from its 1.0.x branch until it has a release: a path repository,
+    # because the Drupal CMS installer runs Composer again without a cache,
+    # where a git repository cannot be read.
+    - git clone --depth 1 -b 1.0.x https://git.drupalcode.org/project/avatar.git /tmp/avatar
+    - composer config repositories.avatar '{"type":"path","url":"/tmp/avatar","options":{"symlink":false}}'
+    - composer require "drupal/ai_avatar:*@dev" "drupal/avatar:*@dev" drush/drush "twig/twig:<3.30" --with-all-dependencies --no-interaction --no-progress
     - mkdir -pv $_BUILD_DIR/web/sites/default/files $_BUILD_DIR/web/sites/simpletest
     - chmod -R 777 $_BUILD_DIR/web/sites/default/files $_BUILD_DIR/web/sites/simpletest
     - rm -rf /var/www/html && ln -s $_BUILD_DIR/web /var/www/html
