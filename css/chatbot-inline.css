@@ -60,10 +60,12 @@ body:has(.ai-deepchat.chat-container.left) .dialog-off-canvas-main-canvas {
   min-width: 0 !important;
   min-height: 0;
 }
+/* DeepChat's own container inherits the element's height: a percentage lets
+   it fill the flexed element, so the input sits at the bottom of the page. */
 .ai-deepchat.chat-container.left deep-chat {
   flex: 1;
   width: 100% !important;
-  height: auto !important;
+  height: 100% !important;
   min-height: 12rem;
 }
 .ai-deepchat.chat-container.left .ai-avatar {
