@@ -44,6 +44,10 @@
   outline: 3px solid var(--ai-avatar-accent);
   outline-offset: 2px;
 }
+/* Some themes give buttons a display that would show a hidden one. */
+.ai-avatar__button[hidden] {
+  display: none !important;
+}
 .ai-avatar__feeds {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
