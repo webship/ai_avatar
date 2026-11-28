@@ -8,6 +8,7 @@ use Drupal\ai\Base\FunctionCallBase;
 use Drupal\ai\Service\FunctionCalling\ExecutableFunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
 use Drupal\ai_avatar\AvatarContext;
+use Drupal\avatar\AvatarKnowledge;
 use Drupal\avatar\AvatarPeople;
 use Drupal\avatar\AvatarTurn;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -28,12 +29,18 @@ abstract class AvatarToolBase extends FunctionCallBase implements ExecutableFunc
   protected AvatarPeople $people;
 
   /**
+   * The content the avatar may look up and read.
+   */
+  protected AvatarKnowledge $knowledge;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): FunctionCallInterface|static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->avatarContext = $container->get('ai_avatar.context');
     $instance->people = $container->get('avatar.people');
+    $instance->knowledge = $container->get('avatar.knowledge');
     return $instance;
   }
 

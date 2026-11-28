@@ -37,6 +37,7 @@ final class AiAvatarTest extends KernelTestBase {
     'text',
     'options',
     'datetime',
+    'filter',
     'key',
     'ai',
     'ai_test',
@@ -59,7 +60,7 @@ final class AiAvatarTest extends KernelTestBase {
     $this->installEntitySchema('avatar_memory');
     $this->installEntitySchema('ai_mock_provider_result');
     $this->installSchema('node', ['node_access']);
-    $this->installConfig(['system', 'node', 'ai', 'avatar']);
+    $this->installConfig(['system', 'node', 'filter', 'ai', 'avatar']);
     NodeType::create(['type' => 'person', 'name' => 'Person'])->save();
     $this->setUpCurrentUser([], ['access content']);
     FieldStorageConfig::create([
@@ -243,6 +244,25 @@ final class AiAvatarTest extends KernelTestBase {
     $who->setContextValue('name', 'Grandma Huda');
     $who->execute();
     $this->assertStringContainsString('You may not add people here', $who->getReadableOutput());
+
+    // What it may look up: it finds and reads it, and the brief says so.
+    NodeType::create(['type' => 'homework', 'name' => 'Homework'])->save();
+    $worksheet = Node::create(['type' => 'homework', 'title' => 'Fractions worksheet']);
+    $worksheet->save();
+    Node::create(['type' => 'homework', 'title' => 'Spelling list'])->save();
+    $this->avatar->setKnowledge(['bundles' => ['homework']])->save();
+    $context->set(new AvatarTurn($this->avatar, 'What homework do I have?'));
+    $lookup = $calls->createInstance('ai_avatar:lookup');
+    $lookup->setContextValue('words', 'fractions');
+    $lookup->execute();
+    $this->assertStringContainsString(sprintf('- Fractions worksheet (Homework, id %d)', $worksheet->id()), $lookup->getReadableOutput());
+    $this->assertStringNotContainsString('Spelling', $lookup->getReadableOutput());
+    $read = $calls->createInstance('ai_avatar:read');
+    $read->setContextValue('id', (int) $worksheet->id());
+    $read->execute();
+    $this->assertStringStartsWith('Fractions worksheet (Homework)', $read->getReadableOutput());
+    $brief = \Drupal::service('ai_avatar.prompt')->build(new AvatarTurn($this->avatar, 'Hi'));
+    $this->assertStringContainsString('You can look things up on this site: Homework.', $brief);
     $context->clear();
   }
 

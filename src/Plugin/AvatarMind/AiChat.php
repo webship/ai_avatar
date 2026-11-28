@@ -41,6 +41,8 @@ final class AiChat extends AvatarMindBase {
     'ai_avatar:person',
     'ai_avatar:remember',
     'ai_avatar:who',
+    'ai_avatar:lookup',
+    'ai_avatar:read',
   ];
 
   /**
@@ -264,15 +266,23 @@ final class AiChat extends AvatarMindBase {
    * Returns the avatar tools for this avatar, as the model sees them.
    *
    * @return \Drupal\ai\OperationType\Chat\Tools\ToolsFunctionInput[]
-   *   The tool definitions; none when the avatar does not remember people or
-   *   the tools are off.
+   *   The tool definitions: the people tools when the avatar remembers
+   *   people, the lookup tools when it may look content up; none when the
+   *   tools are off.
    */
   protected function tools(AvatarInterface $avatar): array {
-    if (!$this->configuration['tools'] || !$avatar->getAbility('memories') || !$avatar->getPeopleSettings()['bundles']) {
+    if (!$this->configuration['tools']) {
       return [];
     }
+    $ids = [];
+    if ($avatar->getAbility('memories') && $avatar->getPeopleSettings()['bundles']) {
+      $ids = ['ai_avatar:people', 'ai_avatar:person', 'ai_avatar:remember', 'ai_avatar:who'];
+    }
+    if ($avatar->getKnowledgeSettings()['bundles']) {
+      $ids = [...$ids, 'ai_avatar:lookup', 'ai_avatar:read'];
+    }
     $tools = [];
-    foreach (self::TOOLS as $id) {
+    foreach ($ids as $id) {
       if ($this->functionCalls->hasDefinition($id)) {
         $tools[] = $this->functionCalls->createInstance($id)->normalize();
       }

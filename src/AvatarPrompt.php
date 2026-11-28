@@ -7,6 +7,7 @@ namespace Drupal\ai_avatar;
 use Drupal\avatar\AvatarPeople;
 use Drupal\avatar\AvatarReply;
 use Drupal\avatar\AvatarTurn;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 
 /**
@@ -26,6 +27,7 @@ class AvatarPrompt {
   public function __construct(
     protected AvatarPeople $people,
     protected LanguageManagerInterface $languageManager,
+    protected EntityTypeManagerInterface $entityTypeManager,
   ) {}
 
   /**
@@ -90,6 +92,15 @@ class AvatarPrompt {
       $parts[] = ($title !== '' ? sprintf('The person is on the page "%s". ', $title) : '')
         . 'You can fly over the page and point at one of its places: ' . implode(', ', $places)
         . '. To show one, end your answer with [fly:<the place, exactly as written>].';
+    }
+
+    $kinds = [];
+    foreach ($avatar->getKnowledgeSettings()['bundles'] as $bundle) {
+      $type = $this->entityTypeManager->getStorage('node_type')->load($bundle);
+      $kinds[] = $type ? (string) $type->label() : $bundle;
+    }
+    if ($kinds) {
+      $parts[] = 'You can look things up on this site: ' . implode(', ', $kinds) . '. Before you answer about them, use avatar_lookup to find them and avatar_read to read one, then answer from what you read and say where you found it (its title). If nothing is there, say so.';
     }
 
     if ($abilities['memories']) {

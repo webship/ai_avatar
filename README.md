@@ -53,8 +53,12 @@ Function call plugins in the *Avatar* group, for the chat mind and for AI
 Agents: `avatar_people` (the people it knows), `avatar_person` (about one of
 them, with what it remembers), `avatar_remember` (keep a short note) and
 `avatar_who` (meet someone: find them, or add them when the person talking may
-create people). They work for the avatar that is talking, and with the access
-of the person talking.
+create people), and `avatar_lookup` and `avatar_read` (find and read the
+content the avatar may look up, such as homework, policies or answers, as the
+person talking sees it on its page). They work for the avatar that is
+talking, and with the access of the person talking. The chat mind offers the
+people tools to an avatar that remembers people, and the lookup tools to one
+that may look content up (*What it may look up* on the avatar's page).
 
 ## Children and privacy
 
