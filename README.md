@@ -1,0 +1,65 @@
+# AI Avatar
+
+Gives [Avatar](https://www.drupal.org/project/avatar) characters a Drupal AI
+mind: a chat model, or an AI Assistant with its agent and tools; eyes that can
+see the camera pictures people choose to show; and tools to know and remember
+the people they talk with.
+
+## Minds
+
+- **Drupal AI chat**: answers with a chat model of Drupal AI (the default chat
+  model, or one you choose). It reads the avatar's persona, the people it
+  knows and what it remembers about the person talking, and the camera
+  pictures that go with a message, when the model can read images. It can
+  call the avatar tools.
+- **AI Assistant**: answers through an assistant of the AI Assistant API, with
+  its agent and tools. The avatar's brief is added to the assistant's and the
+  agent's system prompt only while an avatar is talking, so
+  [AI Agent Modes](https://www.drupal.org/project/ai_agent_modes) can steer it
+  (Homework help, Plan the week...). It does not pass camera pictures.
+
+## The avatar tools
+
+Function call plugins in the *Avatar* group, for the chat mind and for AI
+Agents: `avatar_people` (the people it knows), `avatar_person` (about one of
+them, with what it remembers), `avatar_remember` (keep a short note) and
+`avatar_who` (meet someone: find them, or add them when the person talking may
+create people). They work for the avatar that is talking, and with the access
+of the person talking.
+
+## Children and privacy
+
+Each mind has a *Who talks to it* setting. When children may talk to it, or
+the person talking is under 13, the brief adds the child rules: suitable for
+children, never asks for personal details, gives hints for homework instead
+of the answers, and sends questions about safety, health and feelings to a
+parent or teacher. Notes the avatar keeps can wait for a parent's or
+teacher's review (the Avatar module's *memory_review*).
+
+What people say, the camera pictures they show, the people the avatar knows
+and what it remembers about them go to the AI provider you choose. Choose one
+you trust, or one that runs on your own server. Use Drupal AI's guardrails for
+moderation where your provider offers it.
+
+## Requirements
+
+- Avatar 1.0, Drupal AI 1.3 or later, and a chat provider for Drupal AI.
+- For the AI Assistant mind: the AI Assistant API (part of Drupal AI), and AI
+  Agents for an assistant with an agent.
+
+## Installation
+
+```bash
+composer require drupal/ai_avatar
+drush en ai_avatar
+```
+
+Then choose the mind on the avatar's page at
+*Administration » Structure » Avatars*.
+
+## Development
+
+- PHPUnit: `tests/src/Kernel`, with the Echo test provider of Drupal AI.
+- Acceptance tests: webship-js with `@webship-js/drupal-core-steps` and
+  `@webship-js/drupal-cms-steps` (`tests/features`), run in CI on a fresh
+  Drupal CMS with the Echo provider as the chat model.

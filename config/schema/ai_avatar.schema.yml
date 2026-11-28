@@ -1,0 +1,30 @@
+avatar.mind_settings.ai_chat:
+  type: mapping
+  label: 'Drupal AI chat mind'
+  mapping:
+    provider_model:
+      type: string
+      label: 'Chat model: provider__model, or empty for the default'
+    audience:
+      type: string
+      label: 'Who talks to it: everyone or children'
+    instructions:
+      type: text
+      label: 'More instructions'
+    tools:
+      type: boolean
+      label: 'Use the avatar tools'
+    history:
+      type: integer
+      label: 'Earlier turns it reads'
+
+avatar.mind_settings.ai_assistant:
+  type: mapping
+  label: 'AI Assistant mind'
+  mapping:
+    assistant:
+      type: string
+      label: 'AI Assistant'
+    audience:
+      type: string
+      label: 'Who talks to it: everyone or children'

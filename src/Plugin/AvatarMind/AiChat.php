@@ -1,0 +1,306 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\ai_avatar\Plugin\AvatarMind;
+
+use Drupal\ai\AiProviderPluginManager;
+use Drupal\ai\OperationType\Chat\ChatInput;
+use Drupal\ai\OperationType\Chat\ChatMessage;
+use Drupal\ai\OperationType\Chat\Tools\ToolsInput;
+use Drupal\ai\Service\FunctionCalling\ExecutableFunctionCallInterface;
+use Drupal\ai\Service\FunctionCalling\FunctionCallPluginManager;
+use Drupal\ai_avatar\AvatarContext;
+use Drupal\ai_avatar\AvatarPrompt;
+use Drupal\ai_avatar\ReplyParser;
+use Drupal\avatar\Attribute\AvatarMind;
+use Drupal\avatar\AvatarMindBase;
+use Drupal\avatar\AvatarReply;
+use Drupal\avatar\AvatarTurn;
+use Drupal\avatar\Entity\AvatarInterface;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+
+/**
+ * Answers with a Drupal AI chat model, with eyes and the avatar tools.
+ */
+#[AvatarMind(
+  id: 'ai_chat',
+  label: new TranslatableMarkup('Drupal AI chat'),
+  description: new TranslatableMarkup('Answers with a chat model of Drupal AI. It sees camera pictures with a model that can read images, and knows and remembers people with the avatar tools.'),
+)]
+final class AiChat extends AvatarMindBase {
+
+  /**
+   * The avatar tools, by function call plugin ID.
+   */
+  public const TOOLS = [
+    'ai_avatar:people',
+    'ai_avatar:person',
+    'ai_avatar:remember',
+    'ai_avatar:who',
+  ];
+
+  /**
+   * How many times one turn may call tools before it must answer.
+   */
+  private const TOOL_ROUNDS = 4;
+
+  /**
+   * The AI provider manager.
+   */
+  protected AiProviderPluginManager $providers;
+
+  /**
+   * The function call plugin manager.
+   */
+  protected FunctionCallPluginManager $functionCalls;
+
+  /**
+   * The turn context for the tools.
+   */
+  protected AvatarContext $context;
+
+  /**
+   * The prompt builder.
+   */
+  protected AvatarPrompt $prompt;
+
+  /**
+   * The reply parser.
+   */
+  protected ReplyParser $parser;
+
+  /**
+   * The logger.
+   */
+  protected LoggerInterface $logger;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->providers = $container->get('ai.provider');
+    $instance->functionCalls = $container->get('plugin.manager.ai.function_calls');
+    $instance->context = $container->get('ai_avatar.context');
+    $instance->prompt = $container->get('ai_avatar.prompt');
+    $instance->parser = $container->get('ai_avatar.reply_parser');
+    $instance->logger = $container->get('logger.factory')->get('ai_avatar');
+    return $instance;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function defaultConfiguration(): array {
+    return [
+      'provider_model' => '',
+      'audience' => 'everyone',
+      'instructions' => '',
+      'tools' => TRUE,
+      'history' => 10,
+    ];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function buildConfigurationForm(array $form, FormStateInterface $form_state): array {
+    $form['provider_model'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Chat model'),
+      '#options' => $this->providers->getSimpleProviderModelOptions('chat'),
+      '#empty_option' => $this->t('The default chat model of Drupal AI'),
+      '#empty_value' => '',
+      '#default_value' => $this->configuration['provider_model'],
+      '#description' => $this->t('Camera pictures need a model that can read images. What people say, the people the avatar knows and what it remembers go to this provider: choose one you trust, or one that runs on your own server.'),
+    ];
+    $form['audience'] = [
+      '#type' => 'radios',
+      '#title' => $this->t('Who talks to it'),
+      '#options' => [
+        'everyone' => $this->t('Everyone (the child rules apply to people under 13 it knows)'),
+        'children' => $this->t('Children may talk to it: the child rules always apply'),
+      ],
+      '#default_value' => $this->configuration['audience'],
+      '#description' => $this->t('The child rules: suitable for children, never asks for personal details, gives hints for homework instead of the answers, and sends questions about safety, health and feelings to a parent or teacher.'),
+    ];
+    $form['instructions'] = [
+      '#type' => 'textarea',
+      '#title' => $this->t('More instructions'),
+      '#default_value' => $this->configuration['instructions'],
+      '#rows' => 3,
+      '#description' => $this->t('Added to the persona, for example the subjects it should keep to.'),
+    ];
+    $form['tools'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Use the avatar tools'),
+      '#default_value' => $this->configuration['tools'],
+      '#description' => $this->t('Lets the model look up the people the avatar knows and keep notes about them, when the avatar remembers people and the model can call tools.'),
+    ];
+    $form['history'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Earlier turns it reads'),
+      '#min' => 0,
+      '#max' => 20,
+      '#default_value' => $this->configuration['history'],
+    ];
+    return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function submitConfigurationForm(array &$form, FormStateInterface $form_state): void {
+    $this->configuration['provider_model'] = (string) $form_state->getValue('provider_model');
+    $this->configuration['audience'] = $form_state->getValue('audience') === 'children' ? 'children' : 'everyone';
+    $this->configuration['instructions'] = trim((string) $form_state->getValue('instructions'));
+    $this->configuration['tools'] = (bool) $form_state->getValue('tools');
+    $this->configuration['history'] = max(0, min(20, (int) $form_state->getValue('history')));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function isReady(): bool {
+    return $this->configuration['provider_model'] !== '' || $this->providers->hasProvidersForOperationType('chat');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function respond(AvatarTurn $turn): AvatarReply {
+    $provider = NULL;
+    $model = '';
+    if ($this->configuration['provider_model'] !== '') {
+      $provider = $this->providers->loadProviderFromSimpleOption($this->configuration['provider_model']);
+      $model = $this->providers->getModelNameFromSimpleOption($this->configuration['provider_model']);
+    }
+    else {
+      $default = $this->providers->getDefaultProviderForOperationType('chat');
+      if (!empty($default['provider_id'])) {
+        $provider = $this->providers->createInstance($default['provider_id']);
+        $model = (string) ($default['model_id'] ?? '');
+      }
+    }
+    if (!$provider || $model === '') {
+      return new AvatarReply((string) $this->t('I have no mind yet. Please ask the site builder to set up a chat model in Drupal AI.'), 'shrug');
+    }
+
+    $messages = [];
+    foreach ($this->earlierTurns($turn) as [$role, $text]) {
+      $messages[] = new ChatMessage($role, $text);
+    }
+    $said = $turn->message !== '' ? $turn->message : (string) $this->t('(I am showing you my camera.)');
+    $message = new ChatMessage('user', $said);
+    foreach ($turn->images as $image) {
+      $message->setImageFromBinary($image['data'], $image['mime']);
+    }
+    $messages[] = $message;
+
+    $input = new ChatInput($messages);
+    $input->setSystemPrompt($this->prompt->build($turn, $this->configuration));
+    $tools = $this->tools($turn->avatar);
+    if ($tools) {
+      $input->setChatTools(new ToolsInput($tools));
+    }
+
+    $this->context->set($turn);
+    try {
+      $answer = NULL;
+      for ($round = 0; $round < self::TOOL_ROUNDS; $round++) {
+        $answer = $provider->chat($input, $model, ['ai_avatar', 'ai_avatar:' . $turn->avatar->id()])->getNormalized();
+        $calls = $tools ? ($answer->getTools() ?? []) : [];
+        if (!$calls) {
+          break;
+        }
+        $messages[] = $answer;
+        foreach ($calls as $call) {
+          $messages[] = $this->runTool($call);
+        }
+        $input->setMessages($messages);
+      }
+    }
+    finally {
+      $this->context->clear();
+    }
+    return $this->parser->parse($answer ? $answer->getText() : '');
+  }
+
+  /**
+   * Returns the earlier turns as chat messages: [role, text] pairs.
+   *
+   * The conversation starts with a person's message (the greeting the page
+   * showed is left out), and two messages of the same role in a row become
+   * one, as some providers ask.
+   */
+  protected function earlierTurns(AvatarTurn $turn): array {
+    $keep = (int) $this->configuration['history'];
+    $turns = [];
+    foreach ($keep > 0 ? array_slice($turn->history, -$keep) : [] as $entry) {
+      $role = $entry['role'] === 'person' ? 'user' : 'assistant';
+      if (!$turns && $role === 'assistant') {
+        continue;
+      }
+      $last = array_key_last($turns);
+      if ($last !== NULL && $turns[$last][0] === $role) {
+        $turns[$last][1] .= "\n" . $entry['text'];
+      }
+      else {
+        $turns[] = [$role, $entry['text']];
+      }
+    }
+    // The person's new message follows: the history must end with the avatar.
+    if ($turns && $turns[array_key_last($turns)][0] === 'user') {
+      array_pop($turns);
+    }
+    return $turns;
+  }
+
+  /**
+   * Returns the avatar tools for this avatar, as the model sees them.
+   *
+   * @return \Drupal\ai\OperationType\Chat\Tools\ToolsFunctionInput[]
+   *   The tool definitions; none when the avatar does not remember people or
+   *   the tools are off.
+   */
+  protected function tools(AvatarInterface $avatar): array {
+    if (!$this->configuration['tools'] || !$avatar->getAbility('memories') || !$avatar->getPeopleSettings()['bundles']) {
+      return [];
+    }
+    $tools = [];
+    foreach (self::TOOLS as $id) {
+      if ($this->functionCalls->hasDefinition($id)) {
+        $tools[] = $this->functionCalls->createInstance($id)->normalize();
+      }
+    }
+    return $tools;
+  }
+
+  /**
+   * Runs one tool the model asked for and returns its answer as a message.
+   */
+  protected function runTool(object $call): ChatMessage {
+    try {
+      $function = $this->functionCalls->convertToolResponseToObject($call);
+      if (!in_array($function->getPluginId(), self::TOOLS, TRUE)) {
+        $result = 'That tool is not available here.';
+      }
+      else {
+        $function->execute();
+        $result = $function instanceof ExecutableFunctionCallInterface ? $function->getReadableOutput() : '';
+      }
+    }
+    catch (\Throwable $e) {
+      $this->logger->warning('An avatar tool failed: @message', ['@message' => $e->getMessage()]);
+      $result = 'The tool could not do that.';
+    }
+    $answer = new ChatMessage('tool', $result);
+    $answer->setToolsId($call->getToolId());
+    return $answer;
+  }
+
+}

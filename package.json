@@ -1,0 +1,18 @@
+{
+  "name": "drupal-ai-avatar",
+  "private": true,
+  "description": "The webship-js acceptance tests of the AI Avatar module.",
+  "license": "GPL-2.0-or-later",
+  "engines": {
+    "node": ">= 24"
+  },
+  "packageManager": "yarn@4.18.1",
+  "scripts": {
+    "test": "node ./node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.js",
+    "test:dry": "node ./node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.js --dry-run"
+  },
+  "devDependencies": {
+    "@webship-js/drupal-cms-steps": "^2.2.5",
+    "webship-js": "^2.0.20"
+  }
+}

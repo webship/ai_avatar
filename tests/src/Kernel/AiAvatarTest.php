@@ -1,0 +1,192 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\ai_avatar\Kernel;
+
+use Drupal\avatar\AvatarTurn;
+use Drupal\avatar\Entity\Avatar;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\KernelTests\KernelTestBase;
+use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
+use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
+/**
+ * Tests the Drupal AI mind, the avatar brief, the reply parser and the tools.
+ */
+#[Group('ai_avatar')]
+#[RunTestsInSeparateProcesses]
+final class AiAvatarTest extends KernelTestBase {
+
+  use UserCreationTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static $modules = [
+    'system',
+    'user',
+    'node',
+    'field',
+    'text',
+    'options',
+    'datetime',
+    'key',
+    'ai',
+    'ai_test',
+    'avatar',
+    'ai_avatar',
+  ];
+
+  /**
+   * The family avatar of the tests.
+   */
+  protected Avatar $avatar;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installEntitySchema('avatar_memory');
+    $this->installEntitySchema('ai_mock_provider_result');
+    $this->installSchema('node', ['node_access']);
+    $this->installConfig(['system', 'node', 'ai', 'avatar']);
+    NodeType::create(['type' => 'person', 'name' => 'Person'])->save();
+    $this->setUpCurrentUser([], ['access content']);
+    FieldStorageConfig::create([
+      'field_name' => 'field_relation',
+      'entity_type' => 'node',
+      'type' => 'list_string',
+      'settings' => ['allowed_values' => ['mother' => 'Mother', 'son' => 'Son']],
+    ])->save();
+    FieldConfig::create(['field_name' => 'field_relation', 'entity_type' => 'node', 'bundle' => 'person'])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_age',
+      'entity_type' => 'node',
+      'type' => 'integer',
+    ])->save();
+    FieldConfig::create(['field_name' => 'field_age', 'entity_type' => 'node', 'bundle' => 'person'])->save();
+
+    $this->avatar = Avatar::create([
+      'id' => 'family',
+      'label' => 'Family helper',
+      'persona' => 'You are the Family helper, a warm and patient guide.',
+    ]);
+    $this->avatar->setAbilities(['memories' => TRUE, 'memory_review' => FALSE, 'cameras' => 1]);
+    $this->avatar->setPeopleSettings([
+      'bundles' => ['person'],
+      'relation_field' => 'field_relation',
+      'birth_date_field' => 'field_age',
+    ]);
+    $this->avatar->setMind('ai_chat', ['tools' => TRUE]);
+    $this->avatar->save();
+    \Drupal::configFactory()->getEditable('ai.settings')
+      ->set('default_providers.chat', ['provider_id' => 'echoai', 'model_id' => 'gpt-test'])
+      ->save();
+  }
+
+  /**
+   * The reply parser takes the gesture and the wish to look out of the words.
+   */
+  public function testReplyParser(): void {
+    $parser = \Drupal::service('ai_avatar.reply_parser');
+    $reply = $parser->parse('[nod] **Yes**, show me your page. [look]');
+    $this->assertSame('nod', $reply->gesture);
+    $this->assertSame(['camera' => 'ask'], $reply->actions);
+    $this->assertSame('Yes, show me your page.', $reply->text);
+
+    $reply = $parser->parse('[dance] Hello there.');
+    $this->assertSame('', $reply->gesture);
+    $this->assertSame('Hello there.', $reply->text);
+  }
+
+  /**
+   * The brief carries the persona, the people and the child rules.
+   */
+  public function testBrief(): void {
+    $son = Node::create(['type' => 'person', 'title' => 'Sami', 'field_relation' => 'son', 'field_age' => 9]);
+    $son->save();
+    Node::create(['type' => 'person', 'title' => 'Mona', 'field_relation' => 'mother', 'field_age' => 38])->save();
+    $prompt = \Drupal::service('ai_avatar.prompt');
+
+    $brief = $prompt->build(new AvatarTurn($this->avatar, 'Hi'));
+    $this->assertStringContainsString('You are the Family helper', $brief);
+    $this->assertStringContainsString('- Mona (Mother, 38 years old)', $brief);
+    $this->assertStringContainsString('- Sami (Son, 9 years old)', $brief);
+    $this->assertStringContainsString('press Camera and then Look', $brief);
+    $this->assertStringNotContainsString('A child may be listening', $brief);
+
+    // Talking with a nine-year-old brings the child rules.
+    $brief = $prompt->build(new AvatarTurn($this->avatar, 'Hi', [], [], $son));
+    $this->assertStringContainsString('You are talking with Sami (Son, 9 years old).', $brief);
+    $this->assertStringContainsString('A child may be listening', $brief);
+    $this->assertStringContainsString('do not give the finished answer', $brief);
+
+    // So does a mind set for children, whoever talks.
+    $brief = $prompt->build(new AvatarTurn($this->avatar, 'Hi'), ['audience' => 'children']);
+    $this->assertStringContainsString('A child may be listening', $brief);
+  }
+
+  /**
+   * The Drupal AI chat mind answers through the default chat provider.
+   */
+  public function testChatMind(): void {
+    $mind = \Drupal::service('plugin.manager.avatar_mind')->getMind($this->avatar);
+    $this->assertSame('ai_chat', $mind->getPluginId());
+    $reply = $mind->respond(new AvatarTurn($this->avatar, 'What is a fraction?', [], [
+      ['role' => 'avatar', 'text' => 'Hello! I am the Family helper.'],
+      ['role' => 'person', 'text' => 'Hi.'],
+      ['role' => 'avatar', 'text' => 'How can I help?'],
+    ]));
+    // The echo provider repeats the first message it gets: the conversation
+    // starts with the person, without the greeting the page showed.
+    $this->assertStringContainsString('Hello world! Input: Hi.', $reply->text);
+
+    $reply = $mind->respond(new AvatarTurn($this->avatar, 'What is a fraction?'));
+    $this->assertStringContainsString('Input: What is a fraction?', $reply->text);
+  }
+
+  /**
+   * The tools work for the avatar that is talking, and only then.
+   */
+  public function testTools(): void {
+    Node::create(['type' => 'person', 'title' => 'Sami', 'field_relation' => 'son', 'field_age' => 9])->save();
+    $calls = \Drupal::service('plugin.manager.ai.function_calls');
+    $context = \Drupal::service('ai_avatar.context');
+
+    $people = $calls->createInstance('ai_avatar:people');
+    $people->execute();
+    $this->assertSame('No avatar is talking right now.', $people->getReadableOutput());
+
+    $context->set(new AvatarTurn($this->avatar, 'Hi'));
+    $people = $calls->createInstance('ai_avatar:people');
+    $people->execute();
+    $this->assertSame('- Sami (Son, 9 years old)', $people->getReadableOutput());
+
+    $remember = $calls->createInstance('ai_avatar:remember');
+    $remember->setContextValue('name', 'sami');
+    $remember->setContextValue('note', 'Has a spelling test on Monday.');
+    $remember->execute();
+    $this->assertSame('Remembered about Sami.', $remember->getReadableOutput());
+
+    $person = $calls->createInstance('ai_avatar:person');
+    $person->setContextValue('name', 'Sami');
+    $person->execute();
+    $this->assertStringContainsString('Has a spelling test on Monday.', $person->getReadableOutput());
+
+    // Adding people needs the permission to create them.
+    $who = $calls->createInstance('ai_avatar:who');
+    $who->setContextValue('name', 'Grandma Huda');
+    $who->execute();
+    $this->assertStringContainsString('You may not add people here', $who->getReadableOutput());
+    $context->clear();
+  }
+
+}

@@ -1,0 +1,35 @@
+name: 'AI Avatar test fixtures'
+description: 'Sets up the AI Avatar acceptance suite: the Echo test provider of Drupal AI as the default chat model, the Druplicon with the Drupal AI chat mind, and the "Avatar talker" role.'
+type: Testing
+install:
+  - ai_test
+  - ai_avatar
+config:
+  strict: false
+  # A recipe installs a module's simple configuration only; the Druplicon is
+  # a config entity, so it is imported by name.
+  import:
+    avatar:
+      - avatar.avatar.druplicon
+  actions:
+    ai.settings:
+      simpleConfigUpdate:
+        default_providers:
+          chat:
+            provider_id: echoai
+            model_id: gpt-test
+    avatar.avatar.druplicon:
+      setMind:
+        plugin_id: ai_chat
+        settings:
+          provider_model: ''
+          audience: everyone
+          instructions: ''
+          tools: true
+          history: 10
+    user.role.avatar_talker:
+      createIfNotExists:
+        id: avatar_talker
+        label: 'Avatar talker'
+      grantPermissions:
+        - 'talk to avatars'

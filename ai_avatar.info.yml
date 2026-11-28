@@ -1,0 +1,8 @@
+name: 'AI Avatar'
+type: module
+description: 'Gives avatars a Drupal AI mind: a chat model or an AI Assistant with its agent and tools, eyes that can see a camera picture, and tools to know and remember people.'
+package: Avatar
+core_version_requirement: ^11.2 || ^12
+dependencies:
+  - avatar:avatar
+  - ai:ai

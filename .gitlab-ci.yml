@@ -1,0 +1,143 @@
+################################################################################
+# GitLab CI for the AI Avatar module on git.drupalcode.org.
+#
+# Drupal's GitLab CI templates run the standard gates: composer, PHPCS +
+# DrupalPractice, PHPStan, PHPUnit, cspell, ESLint and Stylelint. See
+# https://project.pages.drupalcode.org/gitlab_templates/
+#
+# On top of them, 'functional-testing (Drupal CMS)' builds a fresh Drupal CMS
+# with this module from a Composer path repository (and Avatar from its git
+# repository until it has a release), creates the test accounts with random
+# passwords, applies tests/recipes/ai_avatar_test (the Echo test provider of
+# Drupal AI as the chat model) and runs the webship-js acceptance suite.
+################################################################################
+
+include:
+  - project: $_GITLAB_TEMPLATES_REPO
+    ref: $_GITLAB_TEMPLATES_REF
+    file:
+      - '/includes/include.drupalci.main.yml'
+      - '/includes/include.drupalci.variables.yml'
+      - '/includes/include.drupalci.workflows.yml'
+
+variables:
+  # No yarn.lock is committed; let Yarn 4 create one in CI.
+  YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
+  OPT_IN_TEST_NEXT_MAJOR: 1
+  SKIP_TEST_ONLY_CHANGES: 1
+  _CSPELL_IGNORE_PATHS: 'yarn.lock'
+
+# Twig 3.30.0 compiles core's drupal_escape filter into a call that fails on
+# every render; keep the CI build below it until a fixed release is out. Core's
+# own Yarn must not read this project's .yarnrc.yml.
+.composer-base:
+  before_script:
+    - composer config repositories.avatar vcs https://git.drupalcode.org/project/avatar.git
+    - composer require --dev --no-update "twig/twig:<3.30"
+  variables:
+    YARN_RC_FILENAME: .yarnrc.core.yml
+    YARN_NODE_LINKER: node-modules
+
+# Drupal core's own Yarn (4.9) would read this project's .yarnrc.yml, whose
+# settings it does not know; the lint jobs use core's settings only.
+stylelint:
+  variables:
+    YARN_RC_FILENAME: .yarnrc.core.yml
+    YARN_NODE_LINKER: node-modules
+
+eslint:
+  variables:
+    YARN_RC_FILENAME: .yarnrc.core.yml
+    YARN_NODE_LINKER: node-modules
+
+# Drupal AI does not run on Drupal 12 yet: the next-major composer job may
+# take it leniently, and its tests wait.
+composer (next major):
+  variables:
+    _LENIENT_ALLOW_LIST: "ai,avatar"
+
+phpunit (next major):
+  rules:
+    - when: never
+
+.functional-testing:
+  extends: .testing-job-base
+  stage: test
+  needs: []
+  allow_failure: false
+  timeout: 50m
+  retry:
+    max: 1
+    when:
+      - job_execution_timeout
+      - runner_system_failure
+  services:
+    - name: $_CONFIG_DOCKERHUB_ROOT/$_TARGET_DB_TYPE-$_TARGET_DB_VERSION:$_TARGET_DB_IMAGE_TAG
+      alias: database
+  variables:
+    LAUNCH_URL: "http://localhost"
+    HEADLESS: "true"
+    BROWSER: "chromium"
+    FORCE_COLOR: "1"
+    WEBSHIP_REPORT_DISABLE: "1"
+    _BUILD_DIR: "/tmp/site-build"
+    SITE_PACKAGE: "drupal/cms:^2"
+    INSTALL_PROFILE: "drupal_cms_installer"
+    DRUSH_BIN: "$_BUILD_DIR/vendor/bin/drush"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: on_success
+    - if: '$CI_COMMIT_REF_NAME =~ /^[0-9]+\.[0-9]+\.x$/'
+      when: on_success
+    - when: never
+  artifacts:
+    when: on_failure
+    paths:
+      - tests/reports
+      - tests/screenshots
+      - tests/videos
+    expire_in: 1 week
+  before_script:
+    # Node 24 from the official tarball (the image's NodeSource list can 403).
+    - rm -f /etc/apt/sources.list.d/nodesource.list /etc/apt/sources.list.d/nodesource.sources
+    - curl -fsSL https://nodejs.org/dist/latest-v24.x/ -o /tmp/node-index.html
+    - NODE_TARBALL=$(grep -oE 'node-v24\.[0-9.]+-linux-x64\.tar\.gz' /tmp/node-index.html | head -1)
+    - curl -fsSL "https://nodejs.org/dist/latest-v24.x/$NODE_TARBALL" -o /tmp/node.tar.gz
+    - tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1
+    - case "$(node -v)" in v24.*) ;; *) echo "Expected Node 24, got $(node -v)"; exit 1 ;; esac
+    - corepack enable
+    - yarn install
+    - ./node_modules/.bin/playwright install --with-deps chromium
+    # A fresh Drupal CMS with this module from a path repository.
+    - composer create-project "$SITE_PACKAGE" $_BUILD_DIR --no-interaction --no-progress --no-install --no-scripts
+    - cd $_BUILD_DIR
+    - composer config minimum-stability dev
+    - composer config prefer-stable true
+    - composer config allow-plugins true -n
+    - composer config repositories.ai_avatar '{"type":"path","url":"'"$CI_PROJECT_DIR"'","options":{"symlink":true}}'
+    - composer config repositories.avatar vcs https://git.drupalcode.org/project/avatar.git
+    - composer require "drupal/ai_avatar:*@dev" "drupal/avatar:1.0.x-dev" drush/drush "twig/twig:<3.30" --with-all-dependencies --no-interaction --no-progress
+    - mkdir -pv $_BUILD_DIR/web/sites/default/files $_BUILD_DIR/web/sites/simpletest
+    - chmod -R 777 $_BUILD_DIR/web/sites/default/files $_BUILD_DIR/web/sites/simpletest
+    - rm -rf /var/www/html && ln -s $_BUILD_DIR/web /var/www/html
+    - chown -R www-data:www-data $_BUILD_DIR
+    - service apache2 start
+    - export SIMPLETEST_DB=mysql://$MYSQL_USER:$MYSQL_PASSWORD@database/$MYSQL_DATABASE
+    # The accounts get random passwords, kept in this job's environment only.
+    - export DRUPAL_ADMIN_USER=webmaster AVATAR_TALKER_USER=avatar_talker DRUPAL_AUTHENTICATED_USER=authenticated_user
+    - export DRUPAL_ADMIN_PASS=$(openssl rand -hex 12) AVATAR_TALKER_PASS=$(openssl rand -hex 12) DRUPAL_AUTHENTICATED_PASS=$(openssl rand -hex 12)
+    - $DRUSH_BIN --root=$_BUILD_DIR/web site:install $INSTALL_PROFILE --db-url=$SIMPLETEST_DB --account-name=webmaster --account-pass="$DRUPAL_ADMIN_PASS" --account-mail=webmaster@example.test --site-name="Avatar" -y | grep -v "/user/reset/"
+    # The Echo test provider lives in Drupal AI's test modules.
+    - chmod u+w $_BUILD_DIR/web/sites/default/settings.php
+    - echo "\$settings['extension_discovery_scan_tests'] = TRUE;" >> $_BUILD_DIR/web/sites/default/settings.php
+    - $DRUSH_BIN --root=$_BUILD_DIR/web recipe "$CI_PROJECT_DIR/tests/recipes/ai_avatar_test" -y
+    - $DRUSH_BIN --root=$_BUILD_DIR/web user:create avatar_talker --mail=avatar_talker@example.test --password="$AVATAR_TALKER_PASS"
+    - $DRUSH_BIN --root=$_BUILD_DIR/web user:role:add avatar_talker avatar_talker
+    - $DRUSH_BIN --root=$_BUILD_DIR/web user:create authenticated_user --mail=authenticated_user@example.test --password="$DRUPAL_AUTHENTICATED_PASS"
+    - $DRUSH_BIN --root=$_BUILD_DIR/web cache:rebuild
+  script:
+    - cd "$CI_PROJECT_DIR"
+    - yarn test
+
+'functional-testing (Drupal CMS)':
+  extends: .functional-testing
