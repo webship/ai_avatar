@@ -1,0 +1,138 @@
+# A style of the Drupal AI chatbot (DeepChat), offered on every DeepChat
+# block: the conversation as an assistant panel draws it. The person's
+# messages sit on the theme's accent, the answers on a quiet surface, and the
+# message box is a card with its buttons on a row of their own. The colors
+# are CSS custom properties: AI Avatar's panel sets them from Gin's accent
+# when Gin is the theme, and each falls back to a Drupal blue otherwise.
+name: Avatar
+parameters:
+  style: "border: none; border-radius: 0; background-color: transparent; font-family: var(--ai-avatar-font, inherit);"
+  textInput:
+    styles:
+      container:
+        width: "100%"
+        minHeight: "2.75rem"
+        maxHeight: "11rem"
+        margin: "0"
+        border: "none"
+        boxShadow: "none"
+        backgroundColor: "transparent"
+        color: "var(--ai-avatar-text, #222330)"
+      text:
+        fontSize: "1rem"
+        lineHeight: "1.45"
+        padding: "4px 2px"
+    placeholder:
+      text: "Write a message"
+      style:
+        color: "var(--ai-avatar-text-subtle, #545560)"
+  messageStyles:
+    default:
+      shared:
+        bubble:
+          maxWidth: "92%"
+          borderRadius: "0.85rem"
+          padding: "0.6rem 0.85rem"
+          marginTop: "0.35rem"
+          marginBottom: "0.35rem"
+          fontSize: "0.95rem"
+          lineHeight: "1.5"
+      user:
+        bubble:
+          background: "var(--ai-avatar-gradient, linear-gradient(135deg, #0678be, #04476b))"
+          color: "var(--ai-avatar-on-accent, #fff)"
+      ai:
+        bubble:
+          backgroundColor: "var(--ai-avatar-muted, #f1f3f7)"
+          color: "var(--ai-avatar-text, #222330)"
+    loading:
+      message:
+        styles:
+          bubble:
+            backgroundColor: "var(--ai-avatar-muted, #f1f3f7)"
+    error:
+      bubble:
+        backgroundColor: "var(--ai-avatar-danger-soft, #fbe9e9)"
+        color: "var(--ai-avatar-danger, #a51b1b)"
+        fontSize: "0.9rem"
+  auxiliaryStyle: |
+    * { font-family: var(--ai-avatar-font, inherit); }
+    #chat-view, #input { background-color: transparent !important; }
+    #messages { padding: 0.5rem 0.75rem 0.25rem; }
+    /* The message box is a card: the words on their own line, and a row
+       under them for the buttons. DeepChat lays the box out in one row, so
+       the row wraps and the words get the whole first line. */
+    #input {
+      box-sizing: border-box; max-width: calc(100% - 1.5rem); margin: 0.5rem 0.75rem 0.75rem;
+      flex-wrap: wrap; align-items: center; justify-content: flex-end; row-gap: 6px;
+      border: 1px solid var(--ai-avatar-line, #d4d4d8); border-radius: 12px; padding: 8px 10px;
+      background-color: var(--ai-avatar-surface, #fff) !important;
+    }
+    #input:focus-within { border-color: var(--ai-avatar-accent, #0678be); box-shadow: 0 0 0 3px var(--ai-avatar-accent-soft, rgb(6 120 190 / 18%)); }
+    #text-input-container { flex: 1 1 100%; width: 100% !important; margin: 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; }
+    #text-input { border: none !important; box-shadow: none !important; background: transparent !important; padding: 4px 2px !important; color: var(--ai-avatar-text, #222330) !important; }
+    #text-input[textinputplaceholderstyle] { color: var(--ai-avatar-text-subtle, #545560) !important; }
+    /* DeepChat anchors its buttons inside zero-size boxes; in the row they
+       take their place like any other. */
+    .input-button-container { order: 2; position: static; width: auto; height: auto; display: flex; align-items: center; gap: 6px; }
+    .input-button-container > * { position: static !important; }
+    .input-button { position: static !important; margin: 0 !important; }
+    .input-button svg { position: static !important; margin: 0 !important; inset: auto !important; transform: none !important; display: block !important; flex: none !important; }
+    /* The microphone first, then the send button: inside the box on the
+       right, whatever its state (send, disabled, stop). */
+    .input-button-container:has(:is(.input-button.inside-right, .input-button.inside-end, #submit-button):not(#microphone-button)) { order: 3; }
+    :is(.input-button.inside-right, .input-button.inside-end, #submit-button):not(#microphone-button) {
+      width: 34px; height: 34px; box-sizing: border-box; padding: 0 !important; border-radius: 8px;
+      background: var(--ai-avatar-gradient, linear-gradient(135deg, #0678be, #04476b)) !important;
+      display: flex; align-items: center; justify-content: center; transition: transform 0.08s, filter 0.15s;
+    }
+    :is(.input-button.inside-right, .input-button.inside-end, #submit-button):not(#microphone-button) svg { width: 17px !important; height: 17px !important; filter: brightness(0) invert(1) !important; }
+    :is(.input-button.inside-right, .input-button.inside-end, #submit-button):not(#microphone-button):hover { filter: brightness(1.08); }
+    :is(.input-button.inside-right, .input-button.inside-end, #submit-button):not(#microphone-button):active { transform: scale(0.92); }
+    :is(.input-button.inside-right, .input-button.inside-end, #submit-button):not(#microphone-button).disabled-button { opacity: 0.5; }
+    #microphone-button {
+      width: 34px; height: 34px; box-sizing: border-box; padding: 0 !important; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center; background: transparent !important;
+    }
+    #microphone-button:hover { background: var(--ai-avatar-muted, #f1f3f7) !important; }
+    #microphone-button svg { width: 18px !important; height: 18px !important; }
+    #microphone-button.active-button { background: var(--ai-avatar-danger, #a51b1b) !important; }
+    #microphone-button.active-button svg { filter: brightness(0) invert(1) !important; }
+    /* Waiting for the answer: three dots on the send button. */
+    :host([data-ai-avatar-working]) :is(.input-button.inside-right, .input-button.inside-end, #submit-button):not(#microphone-button) { position: relative !important; }
+    :host([data-ai-avatar-working]) :is(.input-button.inside-right, .input-button.inside-end, #submit-button):not(#microphone-button) svg { opacity: 0; }
+    :host([data-ai-avatar-working]) :is(.input-button.inside-right, .input-button.inside-end, #submit-button):not(#microphone-button)::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background-image: radial-gradient(circle, #fff 2.4px, transparent 2.9px), radial-gradient(circle, #fff 2.4px, transparent 2.9px), radial-gradient(circle, #fff 2.4px, transparent 2.9px);
+      background-size: 8px 8px; background-repeat: no-repeat;
+      background-position: calc(50% - 9px) 55%, 50% 55%, calc(50% + 9px) 55%;
+      animation: ai-avatar-dots 1.2s ease-in-out infinite;
+    }
+    @keyframes ai-avatar-dots {
+      0%, 60%, 100% { background-position: calc(50% - 9px) 55%, 50% 55%, calc(50% + 9px) 55%; }
+      15% { background-position: calc(50% - 9px) 30%, 50% 55%, calc(50% + 9px) 55%; }
+      30% { background-position: calc(50% - 9px) 55%, 50% 30%, calc(50% + 9px) 55%; }
+      45% { background-position: calc(50% - 9px) 55%, 50% 55%, calc(50% + 9px) 30%; }
+    }
+    @media (prefers-reduced-motion: reduce) { :host([data-ai-avatar-working]) :is(.input-button.inside-right, .input-button.inside-end, #submit-button):not(#microphone-button)::after { animation: none; } }
+    .tooltip { background-color: var(--ai-avatar-text, #222330) !important; color: var(--ai-avatar-surface, #fff) !important; }
+    /* Each paragraph takes the direction of its own words. */
+    .message-bubble, .message-bubble p, #text-input { unicode-bidi: plaintext; text-align: start; }
+    p { margin: 0 0 0.5rem; }
+    p:last-child { margin-bottom: 0; }
+    pre { background: #1f2437; color: #e6e9f5; padding: 0.5rem 0.65rem; border-radius: 0.5rem; overflow-x: auto; }
+    code, pre, pre * { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; }
+    a { color: var(--ai-avatar-link, var(--ai-avatar-accent, #0678be)); }
+    /* What to ask first: buttons in an answer, shown on an empty conversation. */
+    .ai-chat-starters { display: grid; gap: 0.35rem; min-width: min(16rem, 70vw); }
+    .ai-chat-starters__intro { margin: 0 0 0.15rem; font-size: 0.85rem; color: var(--ai-avatar-text-subtle, #545560); }
+    .ai-chat-starter, .ai-chat-topic {
+      margin: 0; cursor: pointer; font: inherit; color: var(--ai-avatar-text, #222330);
+      border: 1px solid var(--ai-avatar-line, #d4d4d8); background: var(--ai-avatar-surface, #fff);
+    }
+    .ai-chat-starter { display: block; width: 100%; padding: 0.45rem 0.7rem; border-radius: 0.6rem; text-align: start; font-size: 0.88rem; line-height: 1.4; }
+    .ai-chat-topics { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+    .ai-chat-topic { padding: 0.25rem 0.7rem; border-radius: 62rem; font-size: 0.8rem; }
+    .ai-chat-starter:hover, .ai-chat-starter:focus-visible, .ai-chat-topic:hover, .ai-chat-topic:focus-visible {
+      outline: none; color: var(--ai-avatar-accent, #0678be); border-color: var(--ai-avatar-accent, #0678be);
+    }

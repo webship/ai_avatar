@@ -1,0 +1,80 @@
+{#
+/**
+ * @file
+ * A Drupal AI chatbot drawn as an assistant panel.
+ *
+ * Used for the two placements AI Avatar adds to the DeepChat block: "left"
+ * (docked on the left of the page) and "sidebar" (in its region). It keeps
+ * what the AI Chatbot scripts look for: the .chat-container with its
+ * data-chat-id, the .chat-element and the <deep-chat> element.
+ *
+ * Available variables:
+ * - settings: The block's settings, as the AI Chatbot module passes them.
+ * - deepchat_settings: The attributes of the <deep-chat> element.
+ * - current_theme: The class for the active theme.
+ * - ai_avatar_title: The name shown in the header.
+ * - ai_avatar_picture: The address of the picture in the header, or empty
+ *   for the AI mark.
+ * - ai_avatar_views: TRUE when people can show the panel as a sidebar, wide,
+ *   floating or hidden (the "left" placement).
+ *
+ * @ingroup themeable
+ */
+#}
+{% set ai_mark %}
+  <svg class="ai-chat-panel__mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.5 2l1.9 6.1 6.1 1.9-6.1 1.9-1.9 6.1-1.9-6.1L2.5 10l6.1-1.9L10.5 2z"/><path d="M18.5 13.5l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z"/></svg>
+{% endset %}
+<div class="{{ current_theme }} ai-deepchat chat-container chat-open ai-chat-panel {{ settings.placement }}" data-chat-id="bot1" data-view="sidebar">
+  <div class="ai-chat-panel__head">
+    <span class="ai-chat-panel__picture">
+      {% if ai_avatar_picture %}
+        <img src="{{ ai_avatar_picture }}" alt="" width="46" height="46">
+      {% else %}
+        {{ ai_mark }}
+      {% endif %}
+    </span>
+    <h2 class="ai-chat-panel__title">{{ ai_avatar_title }}</h2>
+    <div class="ai-chat-panel__controls">
+      <div class="ai-chat-panel__menu">
+        <button type="button" class="ai-chat-panel__ctl ai-chat-panel__menu-toggle" aria-haspopup="true" aria-expanded="false" title="{{ 'Chat options'|t }}" aria-label="{{ 'Chat options'|t }}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+        </button>
+        <ul class="ai-chat-panel__dropdown" role="menu" hidden>
+          <li role="none"><button type="button" role="menuitem" class="ai-chat-panel__new">{{ 'New chat'|t }}</button></li>
+          {% if ai_avatar_views %}
+            <li role="separator" class="ai-chat-panel__divider"></li>
+            <li role="presentation" class="ai-chat-panel__heading">{{ 'Show it as'|t }}</li>
+            <li role="none"><button type="button" role="menuitemradio" aria-checked="false" data-view="sidebar">{{ 'Sidebar'|t }}</button></li>
+            <li role="none"><button type="button" role="menuitemradio" aria-checked="false" data-view="wide">{{ 'Wide'|t }}</button></li>
+            <li role="none"><button type="button" role="menuitemradio" aria-checked="false" data-view="float">{{ 'Floating'|t }}</button></li>
+            <li role="separator" class="ai-chat-panel__divider"></li>
+            <li role="none"><button type="button" role="menuitem" data-view="closed">{{ 'Hide the chat'|t }}</button></li>
+          {% endif %}
+        </ul>
+      </div>
+      {% if ai_avatar_views %}
+        <button type="button" class="ai-chat-panel__ctl ai-chat-panel__wider" aria-pressed="false" title="{{ 'Wider'|t }}" aria-label="{{ 'Wider'|t }}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="ai-chat-panel__ctl ai-chat-panel__hide" data-view="closed" title="{{ 'Hide the chat'|t }}" aria-label="{{ 'Hide the chat'|t }}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      {% endif %}
+    </div>
+  </div>
+  <div class="chat-element ai-chat-panel__body">
+    <deep-chat {% for key, value in deepchat_settings %}{{ key }}='{{ value }}'
+    {% endfor %}></deep-chat>
+    <div class="ai-chat-panel__quick" role="group" aria-label="{{ 'Quick replies'|t }}" hidden></div>
+    <div class="ai-chat-panel__dock" role="group" aria-label="{{ 'Avatar controls'|t }}" hidden></div>
+  </div>
+</div>
+{% if ai_avatar_views %}
+  <button type="button" class="ai-chat-panel__launcher" hidden aria-label="{{ 'Open the chat with @name'|t({'@name': ai_avatar_title}) }}" title="{{ 'Open the chat with @name'|t({'@name': ai_avatar_title}) }}">
+    {% if ai_avatar_picture %}
+      <img src="{{ ai_avatar_picture }}" alt="" width="44" height="44">
+    {% else %}
+      {{ ai_mark }}
+    {% endif %}
+  </button>
+{% endif %}

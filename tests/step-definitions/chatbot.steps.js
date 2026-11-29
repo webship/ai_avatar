@@ -75,3 +75,89 @@ Then(/^the avatar should point at the page title(?: within (\d+) seconds?)?$/, {
       && document.querySelector('.ai-avatar-flyer'));
   }, title, { timeout: seconds(wait, 30) });
 });
+
+// The chat panel: the "left" and "sidebar" placements of the DeepChat block.
+Then(/^the chat panel should be titled "([^"]*)"$/, async function (title) {
+  const text = await this.page.locator('.ai-chat-panel__title').innerText();
+  if (text.trim() !== title) {
+    throw new Error(`The chat panel is titled "${text.trim()}", not "${title}".`);
+  }
+});
+
+Then(/^the chat panel should show the Druplicon's picture$/, async function () {
+  await this.page.waitForFunction(() => {
+    const picture = document.querySelector('.ai-chat-panel__picture img');
+    return Boolean(picture && picture.complete && picture.naturalWidth > 0
+      && picture.getAttribute('src').includes('druplicon-face.png'));
+  }, null, { timeout: 10000 });
+});
+
+When(/^I pick the conversation starter "([^"]*)"$/, async function (starter) {
+  await this.page.locator('deep-chat .ai-chat-starter', { hasText: starter }).click();
+});
+
+Then(/^the message box should say "([^"]*)"$/, async function (text) {
+  await this.page.waitForFunction((expected) => {
+    const chat = document.querySelector('.ai-chat-panel deep-chat');
+    const input = chat && chat.shadowRoot && chat.shadowRoot.querySelector('#text-input');
+    return Boolean(input && input.textContent.trim() === expected);
+  }, text, { timeout: 5000 });
+});
+
+When(/^I press the quick reply "([^"]*)"$/, async function (reply) {
+  await this.page.locator('.ai-chat-panel__reply', { hasText: reply }).click();
+});
+
+Then(/^the conversation starters should be (gone|offered)$/, async function (state) {
+  await this.page.waitForFunction((offered) => {
+    const chat = document.querySelector('.ai-chat-panel deep-chat');
+    const count = chat && chat.shadowRoot ? chat.shadowRoot.querySelectorAll('.ai-chat-starter').length : 0;
+    return offered ? count > 0 : count === 0;
+  }, state === 'offered', { timeout: 10000 });
+});
+
+Then(/^the avatar chatbot should not show "([^"]*)"$/, async function (text) {
+  const shown = await this.page.evaluate((expected) => {
+    const chat = document.querySelector('.ai-chat-panel deep-chat');
+    const bubbles = chat && chat.shadowRoot ? chat.shadowRoot.querySelectorAll('.message-bubble') : [];
+    return [...bubbles].some((bubble) => bubble.textContent.includes(expected));
+  }, text);
+  if (shown) {
+    throw new Error(`The chat still shows "${text}".`);
+  }
+});
+
+When(/^I show the chat panel as "([^"]*)"$/, async function (view) {
+  await this.page.getByRole('button', { name: 'Chat options', exact: true }).click();
+  await this.page.getByRole('menuitemradio', { name: view, exact: true }).click();
+});
+
+Then(/^the chat panel should be shown as "([^"]*)"$/, async function (view) {
+  await this.page.waitForFunction((expected) => {
+    const panel = document.querySelector('.ai-chat-panel');
+    return Boolean(panel && panel.dataset.view === expected && !panel.hidden);
+  }, view, { timeout: 5000 });
+});
+
+When(/^I hide the chat panel$/, async function () {
+  await this.page.locator('.ai-chat-panel__hide').click();
+});
+
+Then(/^the chat panel should be hidden behind its button$/, async function () {
+  await this.page.waitForFunction(() => {
+    const panel = document.querySelector('.ai-chat-panel');
+    const launcher = document.querySelector('.ai-chat-panel__launcher');
+    return Boolean(panel && panel.hidden && launcher && !launcher.hidden);
+  }, null, { timeout: 5000 });
+});
+
+When(/^I open the chat panel from its button$/, async function () {
+  await this.page.locator('.ai-chat-panel__launcher').click();
+});
+
+// A new chat asks first; the person says yes.
+When(/^I start a new chat$/, async function () {
+  this.page.once('dialog', (dialog) => dialog.accept());
+  await this.page.getByRole('button', { name: 'Chat options', exact: true }).click();
+  await this.page.getByRole('menuitem', { name: 'New chat', exact: true }).click();
+});

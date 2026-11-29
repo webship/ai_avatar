@@ -36,3 +36,23 @@ ai_chat_processor.configuration.ai_avatar:
     avatar:
       type: string
       label: 'Avatar'
+
+block.block.*.third_party.ai_avatar:
+  type: mapping
+  label: 'AI Avatar chat panel'
+  mapping:
+    starters:
+      type: sequence
+      label: 'Conversation starters'
+      sequence:
+        type: label
+        label: 'Starter'
+    quick_replies:
+      type: sequence
+      label: 'Quick replies'
+      sequence:
+        type: label
+        label: 'Quick reply'
+    topics:
+      type: string
+      label: 'Topics: the vocabulary whose top terms are shown'

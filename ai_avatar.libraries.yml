@@ -14,3 +14,15 @@ chatbot_inline:
   css:
     component:
       css/chatbot-inline.css: {}
+
+panel:
+  version: VERSION
+  js:
+    js/panel.js: {}
+  css:
+    component:
+      css/panel.css: {}
+  dependencies:
+    - core/drupal
+    - core/drupalSettings
+    - core/once

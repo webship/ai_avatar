@@ -34,7 +34,45 @@ block of the AI Chatbot module, part of Drupal AI):
    the page scrolls. Or choose **Docked on the left of the page, always
    open**: the chat takes the left of the page, under the toolbar, from top
    to bottom, and the page moves over to make room (on a narrow screen it
-   goes back into the page). Set its width with `--ai-avatar-dock-width`.
+   goes back into the page). On a site with the Navigation sidebar it docks
+   beside it. Set its width with `--ai-avatar-dock-width`.
+
+## The chat panel
+
+In those two placements the chatbot is drawn as an assistant panel, an
+avatar's chat or an AI Assistant's alike:
+
+- A header on the theme's accent (Gin's accent colors when Gin is the theme)
+  with the avatar's picture (the Druplicon's face for the Druplicon, the
+  block's bot image or an AI mark otherwise) and the chatbot's name.
+- A menu: **New chat** (it asks first; a chat with a thread on the server
+  starts a new one there, an avatar's chat is cleared in the browser) and, for
+  the docked placement, **Show it as** a sidebar, wide or floating, or **Hide
+  the chat** behind a round button at the bottom of the page. A floating panel
+  is moved by its header. Each browser remembers how its person left it.
+- What to ask first, on an empty conversation, and quick replies under the
+  chat, from the block's **Conversation** settings: conversation starters (a
+  click puts the words in the message box), a vocabulary whose top terms are
+  offered as topics (a click asks about the term), and quick replies (a click
+  sends the words). Recipes set them as the block's third-party settings:
+
+  ```yaml
+  third_party_settings:
+    ai_avatar:
+      starters: ['What is due this week?', 'Quiz me on fractions']
+      quick_replies: ['Yes', 'No', 'Tell me more']
+      topics: subject
+  ```
+
+- The avatar's buttons (Mute, Fly, Camera, Look) as round buttons under the
+  conversation, and three dots on the send button while the answer is coming.
+
+The **Avatar** style (`deepchat_styles/avatar.yml`) draws the conversation
+itself: the person's messages on the accent, the answers on a quiet surface,
+and the message box as a card with its buttons on a row of their own. Every
+DeepChat block offers it in its styling settings. Its colors are CSS custom
+properties (`--ai-avatar-accent`, `--ai-avatar-surface`, `--ai-avatar-text` and
+the others in `css/panel.css`) that a theme can set.
 
 When the avatar may move, **Fly** takes it out of the chat to fly over the
 page, where people can drag it, and **Land** brings it back. Each message

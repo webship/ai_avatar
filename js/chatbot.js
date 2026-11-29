@@ -1,4 +1,6 @@
 /**
+ * @param Drupal
+ * @param drupalSettings
  * @file
  * The avatar of a Drupal AI chatbot: above the DeepChat window, it speaks the
  * answers, moves, and sees what the person shows it with a camera.
@@ -34,8 +36,23 @@
     }
   }
 
+  // The icons of the buttons in a chat panel's dock.
+  const ICONS = {
+    speaker:
+      '<path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+    muted:
+      '<path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+    fly: '<path d="M21 3 3 10.5l7 2.5 2.5 7L21 3z"/><path d="m10 13 4.5-4.5"/>',
+    camera:
+      '<path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.2l1.5-2h7.6l1.5 2h2.2A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.5"/>',
+    look: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  };
+
   /**
    * Adds a button to the avatar's tools.
+   *
+   * In a chat panel's dock it is a round button with an icon; elsewhere it
+   * is a button of the theme.
    *
    * @param {HTMLElement} parent
    *   The tools.
@@ -43,20 +60,51 @@
    *   What it says.
    * @param {Function} action
    *   What it does.
+   * @param {string} icon
+   *   A key of ICONS.
    *
    * @return {HTMLButtonElement}
    *   The button.
    */
-  function makeButton(parent, label, action) {
+  function makeButton(parent, label, action, icon) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className =
-      'ai-avatar__button button button--small uk-button uk-button-default uk-button-small';
-    button.textContent = label;
+    if (parent.classList.contains('ai-chat-panel__dock')) {
+      button.className = 'ai-avatar__button ai-avatar__button--dock';
+      button.innerHTML = `<svg class="ai-avatar__icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon] || ''}</svg><span class="ai-avatar__label"></span>`;
+      button.querySelector('.ai-avatar__label').textContent = label;
+    } else {
+      button.className =
+        'ai-avatar__button button button--small uk-button uk-button-default uk-button-small';
+      button.textContent = label;
+    }
     button.setAttribute('aria-pressed', 'false');
     button.addEventListener('click', action);
     parent.append(button);
     return button;
+  }
+
+  /**
+   * Changes what a button says, and its icon in a dock.
+   *
+   * @param {HTMLButtonElement} button
+   *   The button.
+   * @param {string} label
+   *   What it says.
+   * @param {string} icon
+   *   A key of ICONS, for a button in a dock.
+   */
+  function relabel(button, label, icon) {
+    const text = button.querySelector('.ai-avatar__label');
+    if (!text) {
+      button.textContent = label;
+      return;
+    }
+    text.textContent = label;
+    const svg = button.querySelector('.ai-avatar__icon');
+    if (svg && icon && ICONS[icon]) {
+      svg.innerHTML = ICONS[icon];
+    }
   }
 
   /**
@@ -183,22 +231,34 @@
       this.canvas = panel.querySelector('.ai-avatar__canvas');
       this.state = panel.querySelector('.ai-avatar__state');
       this.feeds = panel.querySelector('.ai-avatar__feeds');
-      const tools = panel.querySelector('.ai-avatar__tools');
+      // In a chat panel, the buttons go to its dock, under the conversation.
+      const dock = this.block.querySelector('.ai-chat-panel__dock');
+      const tools = dock || panel.querySelector('.ai-avatar__tools');
       if (this.abilities.speaking && 'speechSynthesis' in window) {
-        this.muteButton = makeButton(tools, Drupal.t('Mute'), () => {
-          this.muted = !this.muted;
-          this.muteButton.setAttribute('aria-pressed', String(this.muted));
-          this.muteButton.textContent = this.muted
-            ? Drupal.t('Unmute')
-            : Drupal.t('Mute');
-          if (this.muted) {
-            this.stopSpeaking();
-          }
-        });
+        this.muteButton = makeButton(
+          tools,
+          Drupal.t('Mute'),
+          () => {
+            this.muted = !this.muted;
+            this.muteButton.setAttribute('aria-pressed', String(this.muted));
+            relabel(
+              this.muteButton,
+              this.muted ? Drupal.t('Unmute') : Drupal.t('Mute'),
+              this.muted ? 'muted' : 'speaker',
+            );
+            if (this.muted) {
+              this.stopSpeaking();
+            }
+          },
+          'speaker',
+        );
       }
       if (this.abilities.moves) {
-        this.flyButton = makeButton(tools, Drupal.t('Fly'), () =>
-          this.flyer ? this.land() : this.takeOff(),
+        this.flyButton = makeButton(
+          tools,
+          Drupal.t('Fly'),
+          () => (this.flyer ? this.land() : this.takeOff()),
+          'fly',
         );
         // It flies once the stage is drawn in 3D.
         this.flyButton.hidden = true;
@@ -209,17 +269,28 @@
         navigator.mediaDevices &&
         navigator.mediaDevices.getUserMedia
       ) {
-        this.cameraButton = makeButton(tools, Drupal.t('Camera'), () =>
-          this.cameras.size ? this.stopCameras() : this.startCamera(),
+        this.cameraButton = makeButton(
+          tools,
+          Drupal.t('Camera'),
+          () => (this.cameras.size ? this.stopCameras() : this.startCamera()),
+          'camera',
         );
-        this.lookButton = makeButton(tools, Drupal.t('Look'), () => {
-          this.lookNext = true;
-          this.lookButton.setAttribute('aria-pressed', 'true');
-          this.setState(
-            Drupal.t('The next message takes a picture from each camera.'),
-          );
-        });
+        this.lookButton = makeButton(
+          tools,
+          Drupal.t('Look'),
+          () => {
+            this.lookNext = true;
+            this.lookButton.setAttribute('aria-pressed', 'true');
+            this.setState(
+              Drupal.t('The next message takes a picture from each camera.'),
+            );
+          },
+          'look',
+        );
         this.lookButton.hidden = true;
+      }
+      if (dock && dock.children.length) {
+        dock.hidden = false;
       }
       this.chat.parentNode.insertBefore(panel, this.chat);
     }
@@ -435,7 +506,7 @@
       video.play().catch(() => {});
       this.cameraButton.classList.remove('ai-avatar__button--asked');
       this.cameraButton.setAttribute('aria-pressed', 'true');
-      this.cameraButton.textContent = Drupal.t('Camera off');
+      relabel(this.cameraButton, Drupal.t('Camera off'));
       this.lookButton.hidden = false;
       this.setState(Drupal.t('Camera on'));
     }
@@ -451,7 +522,7 @@
       this.lookNext = false;
       if (this.cameraButton) {
         this.cameraButton.setAttribute('aria-pressed', 'false');
-        this.cameraButton.textContent = Drupal.t('Camera');
+        relabel(this.cameraButton, Drupal.t('Camera'));
         this.lookButton.hidden = true;
         this.lookButton.setAttribute('aria-pressed', 'false');
       }
@@ -506,7 +577,7 @@
       flyer.append(this.canvas);
       this.flyer = flyer;
       this.panel.classList.add('ai-avatar--away');
-      this.flyButton.textContent = Drupal.t('Land');
+      relabel(this.flyButton, Drupal.t('Land'));
       this.flyButton.setAttribute('aria-pressed', 'true');
       this.drag();
       const x = Math.min(window.innerWidth - 220, from.right + 40);
@@ -527,7 +598,7 @@
         this.flyer.remove();
         this.flyer = null;
         this.panel.classList.remove('ai-avatar--away');
-        this.flyButton.textContent = Drupal.t('Fly');
+        relabel(this.flyButton, Drupal.t('Fly'));
         this.flyButton.setAttribute('aria-pressed', 'false');
       });
     }

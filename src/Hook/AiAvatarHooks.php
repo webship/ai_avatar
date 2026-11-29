@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\ai_avatar\Hook;
 
+use Drupal\ai_avatar\ChatPanel;
 use Drupal\avatar\AvatarBuilder;
 use Drupal\avatar\Entity\AvatarInterface;
+use Drupal\block\BlockInterface;
 use Drupal\Core\Block\BlockPluginInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -16,10 +18,19 @@ use Drupal\Core\Theme\ThemeManagerInterface;
 
 /**
  * Puts the avatar above a Drupal AI chatbot that talks through it.
+ *
+ * Also draws a chatbot in the "left" and "sidebar" placements as an
+ * assistant panel, with the starters, topics and quick replies set on its
+ * block, and offers every chatbot the "Avatar" style.
  */
 final class AiAvatarHooks {
 
   use StringTranslationTrait;
+
+  /**
+   * The placements drawn as an assistant panel.
+   */
+  public const PANEL_PLACEMENTS = ['sidebar', 'left'];
 
   /**
    * Constructs the hooks.
@@ -28,20 +39,145 @@ final class AiAvatarHooks {
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly AvatarBuilder $builder,
     private readonly ThemeManagerInterface $themeManager,
+    private readonly ChatPanel $chatPanel,
   ) {}
+
+  /**
+   * Implements hook_ai_chatbot_style_modules_alter().
+   *
+   * Offers the "Avatar" style (deepchat_styles/avatar.yml) on every DeepChat
+   * block.
+   */
+  #[Hook('ai_chatbot_style_modules_alter')]
+  public function chatbotStyleModulesAlter(array &$modules): void {
+    $modules[] = 'ai_avatar';
+  }
+
+  /**
+   * Implements hook_theme().
+   *
+   * The AI Chatbot module suggests a template per placement: the two
+   * placements of this module are drawn as a panel.
+   */
+  #[Hook('theme')]
+  public function theme(): array {
+    $panel = ['base hook' => 'ai_deepchat', 'template' => 'ai-deepchat--panel'];
+    return [
+      'ai_deepchat__left' => $panel,
+      'ai_deepchat__sidebar' => $panel,
+    ];
+  }
+
+  /**
+   * Implements hook_preprocess_HOOK() for ai_deepchat.
+   *
+   * The panel's header: the chatbot's name, and the avatar's picture (or the
+   * block's bot image).
+   */
+  #[Hook('preprocess_ai_deepchat')]
+  public function preprocessDeepChat(array &$variables): void {
+    $settings = $variables['settings'] ?? [];
+    $placement = (string) ($settings['placement'] ?? '');
+    if (!in_array($placement, self::PANEL_PLACEMENTS, TRUE)) {
+      return;
+    }
+    $variables['ai_avatar_title'] = (string) (($settings['bot_name'] ?? '') ?: ($settings['label'] ?? ''));
+    $variables['ai_avatar_views'] = $placement === 'left';
+    $variables['ai_avatar_picture'] = (string) ($settings['bot_image'] ?? '');
+    // The chatbot's own icon would stand where the avatar's face goes.
+    if (str_ends_with($variables['ai_avatar_picture'], '/assets/ai-icon-gradient.svg')) {
+      $variables['ai_avatar_picture'] = '';
+    }
+    $id = (string) ($settings['plugin_configuration']['avatar'] ?? '');
+    if (($settings['chat_processor_plugin'] ?? '') === 'ai_avatar' && $id !== '') {
+      $avatar = $this->entityTypeManager->getStorage('avatar')->load($id);
+      if ($avatar instanceof AvatarInterface) {
+        $variables['ai_avatar_picture'] = $this->builder->pictureUrl($avatar, NULL, TRUE);
+        CacheableMetadata::createFromRenderArray($variables)
+          ->addCacheableDependency($avatar)
+          ->applyTo($variables);
+      }
+    }
+  }
 
   /**
    * Implements hook_form_FORM_ID_alter() for the block form.
    *
-   * Offers a DeepChat block a placement that keeps it in its region, always
-   * open, as a sidebar of the page.
+   * Offers a DeepChat block the placements that keep it open as a panel, and
+   * the conversation settings of the panel.
    */
   #[Hook('form_block_form_alter')]
   public function blockFormAlter(array &$form, FormStateInterface $form_state): void {
     $block = $form_state->getFormObject()->getEntity();
-    if ($block->getPluginId() === 'ai_deepchat_block' && isset($form['settings']['styling']['placement'])) {
+    if (!$block instanceof BlockInterface || $block->getPluginId() !== 'ai_deepchat_block') {
+      return;
+    }
+    if (isset($form['settings']['styling']['placement'])) {
       $form['settings']['styling']['placement']['#options']['sidebar'] = $this->t('In its region, always open (for a sidebar)');
       $form['settings']['styling']['placement']['#options']['left'] = $this->t('Docked on the left of the page, always open');
+    }
+    $settings = $block->getThirdPartySettings('ai_avatar');
+    $form['settings']['ai_avatar_conversation'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Conversation'),
+      '#description' => $this->t('What the chat offers people when it is drawn as a panel (the two "always open" placements).'),
+      '#open' => !empty($settings),
+      '#weight' => 50,
+      'starters' => [
+        '#type' => 'textarea',
+        '#title' => $this->t('Conversation starters'),
+        '#description' => $this->t('One a line, at most @count. They show on an empty conversation; a click puts the words in the message box.', ['@count' => ChatPanel::MAX_STARTERS]),
+        '#default_value' => implode("\n", $settings['starters'] ?? []),
+        '#rows' => 4,
+      ],
+      'topics' => [
+        '#type' => 'select',
+        '#title' => $this->t('Topics'),
+        '#description' => $this->t('The top terms of a vocabulary, at most @count, shown with the starters: a click asks about the term.', ['@count' => ChatPanel::MAX_TOPICS]),
+        '#options' => $this->chatPanel->vocabularyOptions(),
+        '#empty_option' => $this->t('- None -'),
+        '#default_value' => $settings['topics'] ?? '',
+        '#access' => (bool) $this->chatPanel->vocabularyOptions(),
+      ],
+      'quick_replies' => [
+        '#type' => 'textarea',
+        '#title' => $this->t('Quick replies'),
+        '#description' => $this->t('One a line, at most @count, such as "Yes", "No" or "Tell me more". They stay under the chat; a click sends the words.', ['@count' => ChatPanel::MAX_QUICK_REPLIES]),
+        '#default_value' => implode("\n", $settings['quick_replies'] ?? []),
+        '#rows' => 3,
+      ],
+    ];
+    $form['#entity_builders'][] = [self::class, 'conversationEntityBuilder'];
+  }
+
+  /**
+   * Keeps the conversation settings on the block, as third-party settings.
+   *
+   * @param string $entity_type_id
+   *   The entity type ID.
+   * @param \Drupal\block\BlockInterface $block
+   *   The block.
+   * @param array $form
+   *   The form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   */
+  public static function conversationEntityBuilder(string $entity_type_id, BlockInterface $block, array &$form, FormStateInterface $form_state): void {
+    $values = (array) $form_state->getValue(['settings', 'ai_avatar_conversation'], []);
+    $settings = [
+      'starters' => ChatPanel::lines((string) ($values['starters'] ?? ''), ChatPanel::MAX_STARTERS, 200),
+      'quick_replies' => ChatPanel::lines((string) ($values['quick_replies'] ?? ''), ChatPanel::MAX_QUICK_REPLIES, 60),
+      'topics' => (string) ($values['topics'] ?? ''),
+    ];
+    if ($settings['starters'] || $settings['quick_replies'] || $settings['topics'] !== '') {
+      foreach ($settings as $key => $value) {
+        $block->setThirdPartySetting('ai_avatar', $key, $value);
+      }
+    }
+    else {
+      foreach (array_keys($settings) as $key) {
+        $block->unsetThirdPartySetting('ai_avatar', $key);
+      }
     }
   }
 
@@ -79,25 +215,34 @@ final class AiAvatarHooks {
   /**
    * Implements hook_block_view_BASE_BLOCK_ID_alter() for the DeepChat block.
    *
-   * A DeepChat block whose chat processor is the avatar gets the avatar's
-   * settings and import map, the chatbot script that draws the avatar above
-   * the chat, and a data attribute the script finds it by.
+   * A panel placement gets the panel's script and settings. A DeepChat block
+   * whose chat processor is the avatar gets the avatar's settings and import
+   * map, the chatbot script that draws the avatar above the chat, and a data
+   * attribute the script finds it by.
    */
   #[Hook('block_view_ai_deepchat_block_alter')]
   public function deepChatBlockViewAlter(array &$build, BlockPluginInterface $block): void {
     $configuration = $block->getConfiguration();
-    if (in_array($configuration['placement'] ?? '', ['sidebar', 'left'], TRUE)) {
+    $cache = CacheableMetadata::createFromRenderArray($build);
+    if (in_array($configuration['placement'] ?? '', self::PANEL_PLACEMENTS, TRUE)) {
       $build['#attached']['library'][] = 'ai_avatar/chatbot_inline';
+      $build['#attached']['library'][] = 'ai_avatar/panel';
+      $entity = $build['#block'] ?? NULL;
+      if ($entity instanceof BlockInterface) {
+        $build['#attributes']['data-ai-avatar-panel'] = $entity->id();
+        $build['#attached']['drupalSettings']['aiAvatarPanel'][$entity->id()] = $this->chatPanel->settings($entity, $cache);
+      }
     }
     if (($configuration['chat_processor_plugin'] ?? '') !== 'ai_avatar') {
+      $cache->applyTo($build);
       return;
     }
     $id = (string) ($configuration['plugin_configuration']['avatar'] ?? '');
     $avatar = $id !== '' ? $this->entityTypeManager->getStorage('avatar')->load($id) : NULL;
     if (!$avatar instanceof AvatarInterface) {
+      $cache->applyTo($build);
       return;
     }
-    $cache = CacheableMetadata::createFromRenderArray($build);
     $access = $avatar->access('view', NULL, TRUE);
     $cache->addCacheableDependency($access);
     if ($access->isAllowed()) {

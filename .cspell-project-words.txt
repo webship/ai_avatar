@@ -14,3 +14,4 @@ chatbots
 deepchat
 Deepchat
 DeepChat
+textinputplaceholderstyle

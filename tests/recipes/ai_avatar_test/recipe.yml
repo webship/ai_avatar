@@ -1,5 +1,5 @@
 name: 'AI Avatar test fixtures'
-description: 'Sets up the AI Avatar acceptance suite: the Echo test provider of Drupal AI as the default chat model, the Druplicon with the Drupal AI chat mind, a Drupal AI chatbot with the Druplicon on the account pages, and the "Avatar talker" role.'
+description: 'Sets up the AI Avatar acceptance suite: the Echo test provider of Drupal AI as the default chat model, the Druplicon with the Drupal AI chat mind, a Drupal AI chatbot with the Druplicon docked on the left of the account pages, and the "Avatar talker" role.'
 type: Testing
 # Every module a config action below changes is listed: recipe validation
 # does not count modules that come in as dependencies.
@@ -52,8 +52,8 @@ config:
     system.theme:
       simpleConfigUpdate:
         default: gin
-    # The Drupal AI chatbot with the Druplicon, always open, on the account
-    # pages.
+    # The Drupal AI chatbot with the Druplicon, docked on the left of the
+    # account pages as a panel, with things to ask and quick replies.
     block.block.avatar_chatbot:
       placeBlockInDefaultTheme:
         id: avatar_chatbot
@@ -79,10 +79,10 @@ config:
           toggle_state: open
           width: 100%
           height: 520px
-          placement: sidebar
+          placement: left
           show_copy_icon: true
           collapse_minimal: false
-          style_file: 'module:ai_chatbot:bard.yml'
+          style_file: 'module:ai_avatar:avatar.yml'
           disable_csrf: false
           chat_processor_plugin: ai_avatar
           plugin_configuration:
@@ -94,3 +94,13 @@ config:
             id: request_path
             negate: false
             pages: '/user/*'
+        third_party_settings:
+          ai_avatar:
+            starters:
+              - 'What is Drupal?'
+              - 'Tell me about the Druplicon'
+            quick_replies:
+              - 'Yes'
+              - 'No'
+              - 'Tell me more'
+            topics: ''

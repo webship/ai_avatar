@@ -1,0 +1,282 @@
+/**
+ * @file
+ * A Drupal AI chatbot drawn as an assistant panel: a header on the theme's
+ * accent, a menu, quick replies and the avatar's buttons under the chat.
+ *
+ * The colors come from Gin when Gin is the theme, and fall back to a Drupal
+ * blue otherwise. Themes can set the --ai-avatar-* properties themselves.
+ */
+.ai-chat-panel {
+  --ai-avatar-accent: var(--gin-color-primary, #0678be);
+  --ai-avatar-accent-2: var(--gin-color-primary-active, #04476b);
+  --ai-avatar-accent-soft: var(--gin-color-primary-light, rgb(6, 120, 190, 0.15));
+  --ai-avatar-gradient: linear-gradient(135deg, var(--ai-avatar-accent), var(--ai-avatar-accent-2));
+  --ai-avatar-on-accent: var(--gin-color-button-text, #fff);
+  --ai-avatar-surface: var(--gin-bg-layer, #fff);
+  --ai-avatar-muted: var(--gin-bg-layer2, #f1f3f7);
+  --ai-avatar-line: var(--gin-border-color, #d4d4d8);
+  --ai-avatar-text: var(--gin-color-text, #222330);
+  --ai-avatar-text-subtle: var(--gin-color-text-light, #545560);
+  --ai-avatar-focus: var(--gin-color-focus, rgb(0, 125, 250, 0.6));
+  --ai-avatar-danger: var(--gin-color-danger, #a51b1b);
+  --ai-avatar-font: var(--gin-font, inherit);
+
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  color: var(--ai-avatar-text);
+  border: 1px solid var(--ai-avatar-line);
+  border-radius: 0.75rem;
+  background: var(--ai-avatar-surface);
+  box-shadow: 0 8px 28px rgb(20, 45, 82, 0.12);
+  font-family: var(--ai-avatar-font);
+}
+.ai-chat-panel[hidden] {
+  display: none !important;
+}
+
+/* The header. */
+.ai-chat-panel__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  color: var(--ai-avatar-on-accent);
+  background: var(--ai-avatar-gradient);
+  gap: 0.6rem;
+}
+.ai-chat-panel__picture {
+  display: flex;
+  overflow: hidden;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--ai-avatar-accent);
+  border-radius: 50%;
+  background: rgb(255, 255, 255, 0.88);
+}
+.ai-chat-panel__picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ai-chat-panel__mark {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.ai-chat-panel__title {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: inherit;
+  font-family: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ai-chat-panel__controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.125rem;
+}
+.ai-chat-panel__ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+}
+.ai-chat-panel__ctl:hover {
+  background: rgb(0, 0, 0, 0.18);
+}
+.ai-chat-panel__ctl:focus-visible {
+  outline: 2px solid rgb(255, 255, 255, 0.9);
+  outline-offset: 2px;
+}
+.ai-chat-panel__ctl svg {
+  transition: transform 0.15s;
+}
+.ai-chat-panel[data-view="wide"] .ai-chat-panel__wider svg {
+  transform: rotate(180deg);
+}
+
+/* The menu. */
+.ai-chat-panel__menu {
+  position: relative;
+}
+.ai-chat-panel__dropdown {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.5rem);
+  min-width: 13rem;
+  margin: 0;
+  padding: 0.4rem 0;
+  list-style: none;
+  color: var(--ai-avatar-text);
+  border: 1px solid var(--ai-avatar-line);
+  border-radius: 0.5rem;
+  background: var(--ai-avatar-surface);
+  box-shadow: 0 1.5rem 3rem rgb(20, 45, 82, 0.22);
+  inset-inline-end: 0;
+}
+.ai-chat-panel__dropdown[hidden] {
+  display: none;
+}
+.ai-chat-panel__dropdown li {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ai-chat-panel__dropdown button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+  text-align: start;
+  color: inherit;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+}
+.ai-chat-panel__dropdown button:hover,
+.ai-chat-panel__dropdown button:focus-visible {
+  outline: none;
+  background: var(--ai-avatar-muted);
+}
+.ai-chat-panel__dropdown [aria-checked="true"] {
+  color: var(--ai-avatar-accent);
+  font-weight: 600;
+}
+.ai-chat-panel__dropdown [aria-checked="true"]::after {
+  margin-inline-start: auto;
+  content: "✓";
+}
+.ai-chat-panel__heading {
+  padding: 0.4rem 1rem 0.15rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ai-avatar-text-subtle);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.ai-chat-panel__divider {
+  margin: 0.35rem 0 !important;
+  border-top: 1px solid var(--ai-avatar-line);
+}
+
+/* The body: the avatar, the conversation, quick replies and the dock. */
+.ai-chat-panel__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: 0.75rem;
+}
+.ai-chat-panel .ai-avatar {
+  margin: 0 0.75rem 0.25rem;
+}
+/* DeepChat gives itself a border, and a theme its focus ring: inside the
+   panel the message box shows the focus. */
+.ai-chat-panel deep-chat {
+  border: 0 !important;
+  outline: none;
+  box-shadow: none !important;
+}
+.ai-chat-panel__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0 0.75rem 0.6rem;
+}
+.ai-chat-panel__quick[hidden],
+.ai-chat-panel__dock[hidden] {
+  display: none;
+}
+.ai-chat-panel__reply {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+  color: var(--ai-avatar-text);
+  border: 1px solid var(--ai-avatar-line);
+  border-radius: 62rem;
+  background: var(--ai-avatar-surface);
+  font: inherit;
+  font-size: 0.82rem;
+}
+.ai-chat-panel__reply:hover,
+.ai-chat-panel__reply:focus-visible {
+  color: var(--ai-avatar-accent);
+  border-color: var(--ai-avatar-accent);
+  outline: none;
+}
+.ai-chat-panel__dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6rem 0.75rem 0.75rem;
+  border-top: 1px solid var(--ai-avatar-line);
+  gap: 0.5rem;
+}
+
+/* The launcher, while the panel is hidden. */
+.ai-chat-panel__launcher {
+  position: fixed;
+  z-index: 500;
+  bottom: 1.375rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--gin-color-button-text, #fff);
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--gin-color-primary, #0678be), var(--gin-color-primary-active, #04476b));
+  box-shadow: 0 1rem 2rem rgb(20, 45, 82, 0.28);
+  inset-inline-start: calc(var(--drupal-displace-offset-left, 0px) + 1.375rem);
+}
+[dir="rtl"] .ai-chat-panel__launcher {
+  inset-inline-start: calc(var(--drupal-displace-offset-right, 0px) + 1.375rem);
+}
+.ai-chat-panel__launcher[hidden] {
+  display: none;
+}
+.ai-chat-panel__launcher:hover {
+  filter: brightness(1.08);
+}
+.ai-chat-panel__launcher:focus-visible {
+  outline: 3px solid var(--gin-color-focus, rgb(0, 125, 250, 0.6));
+  outline-offset: 3px;
+}
+.ai-chat-panel__launcher img {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: rgb(255, 255, 255, 0.88);
+}
+.ai-chat-panel__launcher .ai-chat-panel__mark {
+  width: 1.6rem;
+  height: 1.6rem;
+}

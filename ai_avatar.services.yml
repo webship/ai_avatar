@@ -14,3 +14,7 @@ services:
     autowire: true
     tags:
       - { name: event_subscriber }
+  ai_avatar.chat_panel:
+    class: Drupal\ai_avatar\ChatPanel
+    autowire: true
+  Drupal\ai_avatar\ChatPanel: '@ai_avatar.chat_panel'

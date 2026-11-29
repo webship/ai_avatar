@@ -2,11 +2,9 @@
  * @file
  * The avatar above a Drupal AI chatbot.
  */
+/* The colors are the chat panel's when the avatar is in one (see
+   panel.css), and these fallbacks otherwise. */
 .ai-avatar {
-  --ai-avatar-accent: #0678be;
-  --ai-avatar-surface: #f4f8fb;
-  --ai-avatar-on: #c62828;
-
   display: grid;
   gap: 0.5rem;
   margin-block-end: 0.75rem;
@@ -15,7 +13,7 @@
   overflow: hidden;
   height: var(--ai-avatar-height, 240px);
   border-radius: 0.75rem;
-  background: radial-gradient(circle at 50% 35%, #fff 0, var(--ai-avatar-surface) 70%);
+  background: radial-gradient(circle at 50% 35%, var(--ai-avatar-surface, #fff) 0, var(--ai-avatar-stage, #e9f1f8) 72%);
 }
 .ai-avatar__canvas {
   display: block;
@@ -45,12 +43,54 @@
 }
 .ai-avatar__button[aria-pressed="true"] {
   color: #fff;
-  border-color: var(--ai-avatar-on);
-  background: var(--ai-avatar-on);
+  border-color: var(--ai-avatar-on, #c62828);
+  background: var(--ai-avatar-on, #c62828);
 }
 .ai-avatar__button--asked {
-  outline: 3px solid var(--ai-avatar-accent);
+  outline: 3px solid var(--ai-avatar-accent, #0678be);
   outline-offset: 2px;
+}
+/* In a chat panel's dock: round buttons with an icon. */
+.ai-avatar__button--dock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 2.6rem;
+  height: 2.5rem;
+  margin: 0;
+  padding: 0 0.8rem;
+  cursor: pointer;
+  user-select: none;
+  color: var(--ai-avatar-text-subtle, #545560);
+  border: 1px solid var(--ai-avatar-line, #d4d4d8);
+  border-radius: 62rem;
+  background: var(--ai-avatar-surface, #fff);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.ai-avatar__button--dock:hover {
+  color: var(--ai-avatar-accent, #0678be);
+  border-color: var(--ai-avatar-accent, #0678be);
+}
+.ai-avatar__button--dock:focus-visible {
+  outline: 3px solid var(--ai-avatar-focus, rgb(0, 125, 250, 0.6));
+  outline-offset: 2px;
+}
+.ai-avatar__button.ai-avatar__button--dock[aria-pressed="true"] {
+  color: var(--ai-avatar-on-accent, #fff);
+  border-color: transparent;
+  background: var(--ai-avatar-gradient, #0678be);
+}
+.ai-avatar__icon {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 /* Some themes give buttons a display that would show a hidden one. */
 .ai-avatar__button[hidden] {
@@ -80,7 +120,7 @@
   margin-inline-end: 0.3rem;
   content: "";
   border-radius: 50%;
-  background: var(--ai-avatar-on);
+  background: var(--ai-avatar-on, #c62828);
 }
 .ai-avatar__feed--flash video {
   animation: ai-avatar-flash 0.4s ease-out;
@@ -96,7 +136,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ai-avatar__feed--flash video {
     animation: none;
-    outline: 3px solid var(--ai-avatar-accent);
+    outline: 3px solid var(--ai-avatar-accent, #0678be);
   }
 }
 

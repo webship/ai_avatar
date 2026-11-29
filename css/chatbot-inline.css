@@ -1,7 +1,8 @@
 /**
  * @file
- * A Drupal AI chatbot that stays in its region, always open: the "In its
- * region" placement, for a sidebar.
+ * Where the panel sits: "In its region, always open" (for a sidebar), and
+ * "Docked on the left of the page, always open", which people can show as a
+ * sidebar, wide, floating, or hidden behind a button.
  */
 .ai-deepchat.chat-container.sidebar {
   position: sticky;
@@ -11,48 +12,85 @@
   height: auto;
   margin: 0;
   transform: none;
-  border-radius: 8px;
-  box-shadow: 0 1px 3px rgb(0, 0, 0, 0.12);
 }
-.ai-deepchat.chat-container.sidebar .chat-element,
-.ai-deepchat.chat-container.sidebar.chat-collapsed .chat-element {
-  display: block;
+.ai-deepchat.chat-container.sidebar .chat-element {
+  display: flex;
   width: 100%;
   min-width: 0 !important;
 }
-.ai-deepchat.chat-container.sidebar .ai-deepchat--header {
-  cursor: default;
-}
-.ai-deepchat.chat-container.sidebar .toggle-icon {
-  display: none;
-}
 
 /*
- * "Docked on the left of the page, always open": a full-height panel under
- * the toolbar, with the page moved over to make room. On a narrow screen it
- * goes back into the page.
+ * Docked on the left: a full-height panel under the toolbar, with the page
+ * moved over to make room. On a narrow screen it goes back into the page.
  */
-/* Every Drupal theme sits in core's off-canvas main canvas: it moves over. */
-body:has(.ai-deepchat.chat-container.left) .dialog-off-canvas-main-canvas {
-  margin-inline-start: var(--ai-avatar-dock-width, 22rem);
+/* Every Drupal theme sits in core's off-canvas main canvas: it moves over.
+   The panel goes after what Drupal displaces the page by on that side (the
+   Navigation sidebar, when a site has it). */
+.ai-deepchat.chat-container.left {
+  --ai-avatar-beside: var(--drupal-displace-offset-left, 0px);
+}
+[dir="rtl"] .ai-deepchat.chat-container.left {
+  --ai-avatar-beside: var(--drupal-displace-offset-right, 0px);
+}
+/* Navigation moves the page over with a rule made extra specific by an ID
+   inside :is(); the dock's rules carry the same weight. */
+:is(html, #ai-avatar-dock) body:has(.ai-deepchat.chat-container.left) .dialog-off-canvas-main-canvas {
+  margin-inline-start: calc(var(--drupal-displace-offset-left, 0px) + var(--ai-avatar-dock-width, 22rem));
+}
+:is(html, #ai-avatar-dock) body:has(.ai-deepchat.chat-container.left[data-view="wide"]) .dialog-off-canvas-main-canvas {
+  margin-inline-start: calc(var(--drupal-displace-offset-left, 0px) + var(--ai-avatar-wide-width, min(40rem, 55vw)));
+}
+:is(html, #ai-avatar-dock) body:has(.ai-deepchat.chat-container.left[data-view="float"]) .dialog-off-canvas-main-canvas,
+:is(html, #ai-avatar-dock) body:has(.ai-deepchat.chat-container.left[data-view="closed"]) .dialog-off-canvas-main-canvas {
+  margin-inline-start: var(--drupal-displace-offset-left, 0);
+}
+:is(html[dir="rtl"], #ai-avatar-dock) body:has(.ai-deepchat.chat-container.left) .dialog-off-canvas-main-canvas {
+  margin-inline-start: calc(var(--drupal-displace-offset-right, 0px) + var(--ai-avatar-dock-width, 22rem));
+}
+:is(html[dir="rtl"], #ai-avatar-dock) body:has(.ai-deepchat.chat-container.left[data-view="wide"]) .dialog-off-canvas-main-canvas {
+  margin-inline-start: calc(var(--drupal-displace-offset-right, 0px) + var(--ai-avatar-wide-width, min(40rem, 55vw)));
+}
+:is(html[dir="rtl"], #ai-avatar-dock) body:has(.ai-deepchat.chat-container.left[data-view="float"]) .dialog-off-canvas-main-canvas,
+:is(html[dir="rtl"], #ai-avatar-dock) body:has(.ai-deepchat.chat-container.left[data-view="closed"]) .dialog-off-canvas-main-canvas {
+  margin-inline-start: var(--drupal-displace-offset-right, 0);
 }
 .ai-deepchat.chat-container.left {
   position: fixed;
   z-index: 100;
-  top: var(--drupal-displace-offset-top, 0);
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  width: var(--ai-avatar-dock-width, 22rem);
+  top: calc(var(--drupal-displace-offset-top, 0px) + 0.75rem);
+  bottom: 0.75rem;
+  width: calc(var(--ai-avatar-dock-width, 22rem) - 1.25rem);
   height: auto;
   margin: 0;
   transform: none;
-  border-radius: 0;
-  box-shadow: 1px 0 4px rgb(0, 0, 0, 0.12);
+  inset-inline-start: calc(var(--ai-avatar-beside) + 0.75rem);
 }
-.ai-deepchat.chat-container.left .chat-element,
-.ai-deepchat.chat-container.left.chat-collapsed .chat-element {
+.ai-deepchat.chat-container.left[data-view="wide"] {
+  width: calc(var(--ai-avatar-wide-width, min(40rem, 55vw)) - 1.25rem);
+}
+/* Floating, it goes over the page, its sticky header included, and under
+   the toolbar. */
+.ai-deepchat.chat-container.left[data-view="float"] {
+  z-index: 500;
+  top: auto;
+  bottom: 1.25rem;
+  width: min(26rem, calc(100vw - 2.5rem));
+  height: min(40rem, calc(100vh - var(--drupal-displace-offset-top, 0px) - 2.5rem));
+  border-radius: 0.9rem;
+  box-shadow: 0 1.5rem 3rem rgb(20, 45, 82, 0.28);
+  inset-inline-start: calc(var(--ai-avatar-beside) + 1.25rem);
+}
+.ai-deepchat.chat-container.left[data-view="float"] .ai-chat-panel__head {
+  cursor: grab;
+  touch-action: none;
+}
+.ai-deepchat.chat-container.left.is-dragging {
+  user-select: none;
+}
+.ai-deepchat.chat-container.left.is-dragging .ai-chat-panel__head {
+  cursor: grabbing;
+}
+.ai-deepchat.chat-container.left .chat-element {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -61,7 +99,7 @@ body:has(.ai-deepchat.chat-container.left) .dialog-off-canvas-main-canvas {
   min-height: 0;
 }
 /* DeepChat's own container inherits the element's height: a percentage lets
-   it fill the flexed element, so the input sits at the bottom of the page. */
+   it fill the flexed element, so the message box sits at the bottom. */
 .ai-deepchat.chat-container.left deep-chat {
   flex: 1;
   width: 100% !important;
@@ -71,20 +109,28 @@ body:has(.ai-deepchat.chat-container.left) .dialog-off-canvas-main-canvas {
 .ai-deepchat.chat-container.left .ai-avatar {
   --ai-avatar-height: 200px;
 }
-.ai-deepchat.chat-container.left .ai-deepchat--header {
-  cursor: default;
-}
-.ai-deepchat.chat-container.left .toggle-icon {
-  display: none;
+.ai-deepchat.chat-container.left[data-view="float"] .ai-avatar {
+  --ai-avatar-height: 150px;
 }
 @media (max-width: 768px) {
-  body:has(.ai-deepchat.chat-container.left) .dialog-off-canvas-main-canvas {
+  :is(html, #ai-avatar-dock) body:has(.ai-deepchat.chat-container.left) .dialog-off-canvas-main-canvas,
+  :is(html, #ai-avatar-dock) body:has(.ai-deepchat.chat-container.left[data-view="wide"]) .dialog-off-canvas-main-canvas {
     margin-inline-start: 0;
   }
-  .ai-deepchat.chat-container.left {
+  .ai-deepchat.chat-container.left,
+  .ai-deepchat.chat-container.left[data-view="wide"] {
     position: static;
-    width: 100%;
+    width: auto;
     height: 80vh;
-    box-shadow: none;
+    margin: 0.75rem;
+  }
+  .ai-deepchat.chat-container.left[data-view="float"] {
+    position: fixed;
+    height: min(34rem, 75vh);
+    margin: 0;
+  }
+  .ai-deepchat.chat-container.left .ai-chat-panel__wider,
+  .ai-deepchat.chat-container.left [data-view="wide"] {
+    display: none;
   }
 }
