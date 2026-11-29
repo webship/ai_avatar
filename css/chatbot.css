@@ -197,3 +197,50 @@
   border: 2px solid currentColor;
   background: transparent;
 }
+
+/* The 2D view: the avatar's picture, which breathes, talks and gestures. */
+.ai-avatar--2d .ai-avatar__canvas {
+  display: none;
+}
+.ai-avatar__picture {
+  display: block;
+  height: 100%;
+  margin: 0 auto;
+  transform-origin: 50% 100%;
+  animation: ai-avatar-breathe 4s ease-in-out infinite;
+  object-fit: contain;
+}
+.ai-avatar__picture[hidden] {
+  display: none;
+}
+.ai-avatar__picture.is-talking {
+  animation: ai-avatar-talk 0.45s ease-in-out infinite;
+}
+.ai-avatar__picture[data-gesture] {
+  animation: ai-avatar-gesture 0.6s ease-in-out 2;
+}
+@keyframes ai-avatar-breathe {
+  50% {
+    transform: scale(1.015);
+  }
+}
+@keyframes ai-avatar-talk {
+  50% {
+    transform: translateY(-3px) scaleY(1.02);
+  }
+}
+@keyframes ai-avatar-gesture {
+  25% {
+    transform: rotate(-3deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-avatar__picture,
+  .ai-avatar__picture.is-talking,
+  .ai-avatar__picture[data-gesture] {
+    animation: none;
+  }
+}

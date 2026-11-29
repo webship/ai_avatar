@@ -81,6 +81,17 @@ final class AiAvatarHooks {
         '#maxlength' => 255,
       ],
     ];
+    $form['ai_avatar_view'] = [
+      '#type' => 'radios',
+      '#title' => $this->t('The chat opens with'),
+      '#options' => [
+        '2d' => $this->t('The picture (2D): light and quick'),
+        '3d' => $this->t('The 3D avatar'),
+      ],
+      '#description' => $this->t('People switch between them with the 2D/3D button; their browser remembers the choice.'),
+      '#default_value' => $avatar->getThirdPartySetting('ai_avatar', 'view', '2d') === '3d' ? '3d' : '2d',
+      '#weight' => 4,
+    ];
     $actions = (array) $avatar->getThirdPartySetting('ai_avatar', 'actions', []);
     $form['ai_avatar_actions'] = [
       '#type' => 'details',
@@ -140,6 +151,12 @@ final class AiAvatarHooks {
    * Entity builder: saves the Drupal AI voice as third-party settings.
    */
   public static function speechEntityBuilder(string $entity_type, AvatarInterface $avatar, array &$form, FormStateInterface $form_state): void {
+    if ($form_state->getValue('ai_avatar_view') === '3d') {
+      $avatar->setThirdPartySetting('ai_avatar', 'view', '3d');
+    }
+    else {
+      $avatar->unsetThirdPartySetting('ai_avatar', 'view');
+    }
     $yaml = trim((string) $form_state->getValue(['ai_avatar_actions', 'yaml'], ''));
     $actions = $yaml !== '' ? Yaml::decode($yaml) : [];
     if (is_array($actions) && $actions) {
@@ -381,6 +398,8 @@ final class AiAvatarHooks {
       unset($attached['import_maps'], $attached['html_head']);
       $build['#attached'] = array_merge_recursive($build['#attached'] ?? [], $attached);
       $build['#attributes']['data-ai-avatar'] = $avatar->id();
+      // The view the chat opens with: the picture (2D), or the 3D avatar.
+      $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['view'] = $avatar->getThirdPartySetting('ai_avatar', 'view', '2d') === '3d' ? '3d' : '2d';
       // A Drupal AI voice: where the chat gets the audio of what it says.
       if ($this->voice->settings($avatar)) {
         $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['aiVoice'] = Url::fromRoute('ai_avatar.speech', ['avatar' => $avatar->id()])->toString();

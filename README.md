@@ -98,6 +98,14 @@ talking, and with the access of the person talking. The chat mind offers the
 people tools to an avatar that remembers people, and the lookup tools to one
 that may look content up (*What it may look up* on the avatar's page).
 
+## 2D and 3D
+
+The chat opens with the avatar's picture (2D): light and quick on any device.
+It breathes, moves while it talks and gestures, and stays still for people who
+ask for reduced motion. The 2D/3D button in the panel's dock shows the 3D
+avatar, which loads only then; the person's browser remembers the choice. An
+avatar can open in 3D instead: *The chat opens with* on its form.
+
 ## Doing things for people
 
 An avatar can act for the person who talks with it, such as booking a

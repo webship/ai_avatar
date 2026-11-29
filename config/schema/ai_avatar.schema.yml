@@ -61,6 +61,9 @@ avatar.avatar.*.third_party.ai_avatar:
   type: mapping
   label: 'AI Avatar'
   mapping:
+    view:
+      type: string
+      label: 'The view the chat opens with: 2d or 3d'
     speech:
       type: mapping
       label: 'Drupal AI voice'

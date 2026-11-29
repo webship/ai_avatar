@@ -40,6 +40,9 @@
 
   // The icons of the buttons in a chat panel's dock.
   const ICONS = {
+    cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+    picture:
+      '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M5 18l5-5 3 3 2-2 4 4"/>',
     speaker:
       '<path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
     muted:
@@ -85,6 +88,57 @@
     button.addEventListener('click', action);
     parent.append(button);
     return button;
+  }
+
+  /**
+   * A 2D stage: the avatar's picture, which breathes, talks and gestures.
+   *
+   * It answers what the 3D stage answers, so the chat drives either the same
+   * way; what a picture cannot do does nothing.
+   *
+   * @param {HTMLImageElement} picture
+   *   The avatar's picture.
+   *
+   * @return {object}
+   *   The stage.
+   */
+  function flatStage(picture) {
+    let timer = 0;
+    const stage = {
+      talking(on) {
+        picture.classList.toggle('is-talking', Boolean(on));
+      },
+      gesture(name) {
+        picture.dataset.gesture = name;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          delete picture.dataset.gesture;
+        }, 1200);
+      },
+    };
+    return new Proxy(stage, {
+      get: (target, key) => {
+        if (key in target) {
+          return target[key];
+        }
+        // Not a promise: "then" stays undefined.
+        return key === 'then' ? undefined : () => {};
+      },
+    });
+  }
+
+  /**
+   * Reads the view a person chose last, "2d" or "3d", if any.
+   *
+   * @return {string}
+   *   The view, or an empty string.
+   */
+  function storedView() {
+    try {
+      return window.localStorage.getItem('aiAvatarView') || '';
+    } catch (error) {
+      return '';
+    }
   }
 
   /**
@@ -226,12 +280,13 @@
       const panel = document.createElement('div');
       panel.className = 'ai-avatar';
       panel.innerHTML = `
-        <div class="ai-avatar__stage"><canvas class="ai-avatar__canvas" aria-hidden="true"></canvas></div>
+        <div class="ai-avatar__stage"><canvas class="ai-avatar__canvas" aria-hidden="true"></canvas><img class="ai-avatar__picture" alt="" hidden></div>
         <p class="ai-avatar__state" role="status" aria-live="polite"></p>
         <div class="ai-avatar__feeds" hidden></div>
         <div class="ai-avatar__tools"></div>`;
       this.panel = panel;
       this.canvas = panel.querySelector('.ai-avatar__canvas');
+      this.picture = panel.querySelector('.ai-avatar__picture');
       this.state = panel.querySelector('.ai-avatar__state');
       this.feeds = panel.querySelector('.ai-avatar__feeds');
       // In a chat panel, the buttons go to its dock, under the conversation.
@@ -409,13 +464,75 @@
     }
 
     async loadStage() {
+      const view = storedView() || this.settings.view || '2d';
+      if (canDraw() && this.settings.model) {
+        this.viewButton = makeButton(
+          this.block.querySelector('.ai-chat-panel__dock') ||
+            this.panel.querySelector('.ai-avatar__tools'),
+          view === '3d' ? Drupal.t('2D') : Drupal.t('3D'),
+          () => this.switchView(),
+          view === '3d' ? 'picture' : 'cube',
+        );
+      }
+      if (view === '3d' && canDraw()) {
+        await this.load3d();
+      } else {
+        this.showFlat();
+      }
+    }
+
+    /**
+     * Shows the avatar's picture: the 2D view.
+     */
+    showFlat() {
+      this.panel.classList.add('ai-avatar--2d', 'ai-avatar--ready');
+      this.picture.src = this.settings.picture || this.settings.icon || '';
+      this.picture.hidden = false;
+      this.stage = flatStage(this.picture);
+      if (this.flyButton) {
+        this.flyButton.hidden = true;
+      }
+      this.stage.gesture('appear');
+    }
+
+    /**
+     * Switches between the 2D and the 3D view, and remembers it.
+     */
+    async switchView() {
+      const to = this.panel.classList.contains('ai-avatar--2d') ? '3d' : '2d';
+      try {
+        window.localStorage.setItem('aiAvatarView', to);
+      } catch (error) {
+        // The view is not remembered then.
+      }
+      relabel(
+        this.viewButton,
+        to === '3d' ? Drupal.t('2D') : Drupal.t('3D'),
+        to === '3d' ? 'picture' : 'cube',
+      );
+      if (to === '2d') {
+        this.showFlat();
+        return;
+      }
+      this.panel.classList.remove('ai-avatar--2d');
+      this.picture.hidden = true;
+      if (this.stage3d) {
+        this.stage = this.stage3d;
+        if (this.flyButton) {
+          this.flyButton.hidden = false;
+        }
+        return;
+      }
+      await this.load3d();
+    }
+
+    /**
+     * Loads the 3D stage: the 3D view.
+     */
+    async load3d() {
       const still = window.matchMedia(
         '(prefers-reduced-motion: reduce)',
       ).matches;
-      if (!canDraw()) {
-        this.panel.classList.add('ai-avatar--flat');
-        return;
-      }
       try {
         const module = await import(this.settings.stage);
         this.stage = await module.createStage(this.canvas, {
@@ -425,6 +542,7 @@
           customMoves:
             (drupalSettings.avatar && drupalSettings.avatar.moves) || {},
         });
+        this.stage3d = this.stage;
         this.panel.classList.add('ai-avatar--ready');
         if (this.flyButton) {
           this.flyButton.hidden = false;
@@ -433,7 +551,7 @@
       } catch (error) {
         // eslint-disable-next-line no-console
         console.warn('AI Avatar: the 3D stage could not load.', error);
-        this.panel.classList.add('ai-avatar--flat');
+        this.showFlat();
       }
     }
 
