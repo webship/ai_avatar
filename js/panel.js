@@ -550,12 +550,29 @@
   }
 
   /**
+   * Keeps one guide's chat panel on a page: the last, the one Drupal AI's
+   * chatbot script starts.
+   *
+   * A person whose roles match two spaces' guides would get two panels docked
+   * on top of each other, and only one of them works; the others are taken
+   * out.
+   */
+  function keepOneGuide() {
+    const panels = [...document.querySelectorAll('[data-ai-avatar-panel]')];
+    panels
+      .filter((wrapper) => wrapper.querySelector('deep-chat'))
+      .slice(0, -1)
+      .forEach((wrapper) => wrapper.remove());
+  }
+
+  /**
    * Draws each chatbot of a panel placement as a panel.
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.aiAvatarPanel = {
     attach(context) {
+      keepOneGuide();
       once('ai-avatar-panel', '.ai-chat-panel', context).forEach(
         (container) => {
           const wrapper = container.closest('[data-ai-avatar-panel]');

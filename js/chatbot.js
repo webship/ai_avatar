@@ -1096,15 +1096,36 @@
   );
 
   /**
+   * Keeps one guide's chat panel on a page: the last, the one Drupal AI's
+   * chatbot script starts.
+   *
+   * A person whose roles match two spaces' guides would get two panels docked
+   * on top of each other, and only one of them works; the others are taken
+   * out.
+   */
+  function keepOneGuide() {
+    const panels = [...document.querySelectorAll('[data-ai-avatar-panel]')];
+    panels
+      .filter((wrapper) => wrapper.querySelector('deep-chat'))
+      .slice(0, -1)
+      .forEach((wrapper) => wrapper.remove());
+  }
+
+  /**
    * Picks up chatbots that were ready before this script ran.
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.aiAvatarChatbot = {
     attach() {
+      keepOneGuide();
       const toggle = Drupal.behaviors.deepChatToggle;
       if (toggle && toggle.chats && toggle.chats.length) {
-        attach(toggle.chats.filter((chat) => chat.requestInterceptor));
+        attach(
+          toggle.chats.filter(
+            (chat) => chat.requestInterceptor && chat.isConnected,
+          ),
+        );
       }
     },
   };
