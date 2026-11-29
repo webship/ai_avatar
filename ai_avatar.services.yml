@@ -8,6 +8,7 @@ services:
   Drupal\ai_avatar\AvatarPrompt: '@ai_avatar.prompt'
   ai_avatar.reply_parser:
     class: Drupal\ai_avatar\ReplyParser
+    arguments: ['@entity_type.manager']
   Drupal\ai_avatar\ReplyParser: '@ai_avatar.reply_parser'
   ai_avatar.system_prompt_subscriber:
     class: Drupal\ai_avatar\EventSubscriber\SystemPromptSubscriber

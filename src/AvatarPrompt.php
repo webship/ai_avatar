@@ -51,6 +51,15 @@ class AvatarPrompt {
     if ($abilities['moves']) {
       $gestures = array_diff(AvatarReply::GESTURES, ['appear', 'listen']);
       $parts[] = 'Begin each answer with one gesture in square brackets, chosen from: [' . implode('] [', $gestures) . ']. For example: "[nod] Yes, that is right."';
+      // The site's own moves (the avatar studio and modules), with what each
+      // is for, so the avatar picks one when it fits.
+      $own = [];
+      foreach ($this->entityTypeManager->getStorage('avatar_move')->loadByProperties(['status' => TRUE]) as $move) {
+        $own[] = sprintf('[%s] %s', $move->id(), trim((string) $move->get('description')) ?: $move->label());
+      }
+      if ($own) {
+        $parts[] = "You also have these moves of your own, which you may begin an answer with instead:\n" . implode("\n", $own);
+      }
     }
 
     if ($turn->images) {

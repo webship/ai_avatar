@@ -1,0 +1,61 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - avatar
+  enforced:
+    module:
+      - ai_avatar
+id: eureka
+label: Eureka
+description: 'Raises one finger high with a bright, surprised face: he has the answer.'
+duration: 1.8
+keyframes:
+  - at: 0.0
+    bones: {}
+    face: {}
+    hands: {}
+  - at: 0.25
+    bones:
+      rightUpperArm:
+        - 0.0
+        - -0.2
+        - -1.5
+      rightLowerArm:
+        - 0.0
+        - 0.2
+        - -0.6
+      head:
+        - -0.15
+        - 0.0
+        - 0.0
+      spine:
+        - -0.05
+        - 0.0
+        - 0.0
+    face:
+      surprised: 0.9
+    hands:
+      right: point
+  - at: 0.65
+    bones:
+      rightUpperArm:
+        - 0.0
+        - -0.2
+        - -1.55
+      rightLowerArm:
+        - 0.0
+        - 0.2
+        - -0.65
+      head:
+        - -0.1
+        - 0.0
+        - 0.05
+    face:
+      happy: 1.0
+    hands:
+      right: point
+  - at: 1.0
+    bones: {}
+    face: {}
+    hands: {}

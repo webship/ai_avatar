@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\ai_avatar;
 
 use Drupal\avatar\AvatarReply;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 
 /**
  * Turns a model's text into what an avatar says and does.
@@ -16,6 +17,10 @@ use Drupal\avatar\AvatarReply;
  */
 class ReplyParser {
 
+  public function __construct(
+    protected ?EntityTypeManagerInterface $entityTypeManager = NULL,
+  ) {}
+
   /**
    * Parses a reply.
    */
@@ -25,7 +30,7 @@ class ReplyParser {
     $text = trim($text);
     if (preg_match('/^\[([a-z]{2,16})\]\s*/i', $text, $match)) {
       $candidate = strtolower($match[1]);
-      if (in_array($candidate, AvatarReply::GESTURES, TRUE)) {
+      if (in_array($candidate, AvatarReply::GESTURES, TRUE) || $this->isMove($candidate)) {
         $gesture = $candidate;
       }
       $text = substr($text, strlen($match[0]));
@@ -46,6 +51,15 @@ class ReplyParser {
     $text = (string) preg_replace('/^\s{0,3}(#{1,6}|[-*+]|\d+\.)\s+/m', '', $text);
     $text = trim((string) preg_replace('/\s+/u', ' ', $text));
     return new AvatarReply($text, $gesture, $actions);
+  }
+
+  /**
+   * Whether a name is one of the site's own moves.
+   */
+  protected function isMove(string $name): bool {
+    return $this->entityTypeManager !== NULL
+      && $this->entityTypeManager->hasDefinition('avatar_move')
+      && $this->entityTypeManager->getStorage('avatar_move')->load($name) !== NULL;
   }
 
 }
