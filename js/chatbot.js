@@ -20,6 +20,8 @@
   const CUE = /^(\s*(?:<p>)?\s*)\[([a-z]{2,16})\]\s*/i;
   const LOOK = /\s*\[look\]\s*/gi;
   const FLY = /\s*\[fly:([^\]]{1,80})\]\s*/i;
+  const CONFIRM = /\s*\[confirm:([a-f0-9]{32})\|([^\]]{1,300})\]\s*/i;
+  const GO = /\s*\[go:(\/[^\]\s]{0,200})\]\s*/i;
 
   /**
    * Whether this browser can draw in 3D.
@@ -484,6 +486,18 @@
             value = value.replace(FLY, ' ');
             setTimeout(() => this.flyToPlace(fly[1]), 400);
           }
+          const confirm = value.match(CONFIRM);
+          if (confirm) {
+            value = value.replace(CONFIRM, ' ');
+            this.showCard(confirm[1], confirm[2]);
+          } else {
+            this.hideCard();
+          }
+          const go = value.match(GO);
+          if (go) {
+            value = value.replace(GO, ' ');
+            this.goTo(go[1]);
+          }
           if (LOOK.test(value)) {
             value = value.replace(LOOK, ' ');
             this.askToLook();
@@ -539,6 +553,97 @@
         return;
       }
       this.speakBrowser(text);
+    }
+
+    /**
+     * Shows the Yes/No card of an action the avatar proposed.
+     *
+     * @param {string} token
+     *   The token of the proposal.
+     * @param {string} summary
+     *   What the avatar will do.
+     */
+    showCard(token, summary) {
+      if (!this.settings.actionUrl || !this.panel) {
+        return;
+      }
+      this.hideCard();
+      const card = document.createElement('div');
+      card.className = 'ai-avatar__card';
+      card.setAttribute('role', 'group');
+      card.setAttribute('aria-label', Drupal.t('Shall I?'));
+      const text = document.createElement('p');
+      text.className = 'ai-avatar__card-text';
+      text.textContent = summary;
+      card.appendChild(text);
+      const answer = async (said) => {
+        card.querySelectorAll('button').forEach((button) => {
+          button.disabled = true;
+        });
+        try {
+          if (!this.speechToken) {
+            this.speechToken = fetch(this.settings.tokenUrl).then((r) =>
+              r.text(),
+            );
+          }
+          const url = this.settings.actionUrl.replace(
+            /\/0{32}\/yes$/,
+            `/${token}/${said}`,
+          );
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'X-CSRF-Token': await this.speechToken },
+          });
+          const reply = await response.json();
+          if (this.stage && reply.gesture) {
+            this.stage.gesture(reply.gesture);
+          }
+          this.speak(reply.text || '');
+          if (reply.url) {
+            this.goTo(reply.url);
+          }
+        } catch (error) {
+          this.speak(Drupal.t('Sorry, that did not work.'));
+        }
+        this.hideCard();
+      };
+      [
+        ['yes', Drupal.t('Yes')],
+        ['no', Drupal.t('No')],
+      ].forEach(([said, label]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `ai-avatar__card-${said}`;
+        button.textContent = label;
+        button.addEventListener('click', () => answer(said));
+        card.appendChild(button);
+      });
+      this.state.after(card);
+      this.card = card;
+    }
+
+    /**
+     * Takes the Yes/No card away.
+     */
+    hideCard() {
+      if (this.card) {
+        this.card.remove();
+        this.card = null;
+      }
+    }
+
+    /**
+     * Opens a page of the site when the avatar has finished speaking.
+     *
+     * @param {string} path
+     *   A path on this site.
+     */
+    goTo(path) {
+      if (!path.startsWith('/') || path.startsWith('//')) {
+        return;
+      }
+      clearTimeout(this.leaving);
+      this.leaving = setTimeout(() => window.location.assign(path), 2500);
     }
 
     /**

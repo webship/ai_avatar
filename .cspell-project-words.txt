@@ -15,3 +15,7 @@ deepchat
 Deepchat
 DeepChat
 textinputplaceholderstyle
+clubparent
+clubmember
+elevenlabs
+thumbsup

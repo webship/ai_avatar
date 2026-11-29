@@ -98,6 +98,34 @@ talking, and with the access of the person talking. The chat mind offers the
 people tools to an avatar that remembers people, and the lookup tools to one
 that may look content up (*What it may look up* on the avatar's page).
 
+## Doing things for people
+
+An avatar can act for the person who talks with it, such as booking a
+training slot, handing in homework or filing a ticket. List its actions under
+*What the avatar does for people* on the avatar's form, or in a recipe as the
+avatar's `ai_avatar.actions` third-party settings:
+
+```yaml
+- id: book_slot
+  label: 'Book a training slot'
+  operation: create   # or update
+  bundle: booking     # a content type
+  roles: [clubparent] # empty: everyone signed in
+  fields: [field_session, field_note]
+  user_field: ''      # a user reference that holds the person; empty: the author
+```
+
+With the Drupal AI chat mind and its tools on, the avatar gets five tools:
+`avatar_actions` (what it may do for this person), `avatar_propose`,
+`avatar_confirm`, `avatar_mine` (the person's own items) and `avatar_open`
+(an item on the person's screen).
+
+- **As the person.** It needs the person's role, and the access Drupal gives
+  them by hand: create the content, update that item, edit those fields.
+- **Only after a yes.** A proposed action shows a Yes/No card and waits ten
+  minutes for a spoken "yes" or a tap; nothing is saved before.
+- **Only the listed fields**, checked by Drupal's validation.
+
 ## A Drupal AI voice
 
 An avatar can speak with a text to speech provider of Drupal AI, such as

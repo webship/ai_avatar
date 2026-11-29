@@ -21,10 +21,16 @@ class AvatarContext {
   protected ?AvatarTurn $turn = NULL;
 
   /**
+   * What the tools of this turn ask the page to do, such as show a card.
+   */
+  protected array $cues = [];
+
+  /**
    * Sets the turn being answered.
    */
   public function set(AvatarTurn $turn): void {
     $this->turn = $turn;
+    $this->cues = [];
   }
 
   /**
@@ -32,6 +38,22 @@ class AvatarContext {
    */
   public function clear(): void {
     $this->turn = NULL;
+  }
+
+  /**
+   * Adds a cue for the page: "confirm" (a Yes/No card) or "go" (a page).
+   */
+  public function cue(string $name, string $value): void {
+    $this->cues[$name] = $value;
+  }
+
+  /**
+   * Returns the cues of this turn and forgets them.
+   */
+  public function takeCues(): array {
+    $cues = $this->cues;
+    $this->cues = [];
+    return $cues;
   }
 
   /**

@@ -9,6 +9,8 @@ use Drupal\ai_avatar\ChatPanel;
 use Drupal\avatar\AvatarBuilder;
 use Drupal\avatar\Entity\AvatarInterface;
 use Drupal\block\BlockInterface;
+use Drupal\Component\Serialization\Exception\InvalidDataTypeException;
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Block\BlockPluginInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -79,13 +81,81 @@ final class AiAvatarHooks {
         '#maxlength' => 255,
       ],
     ];
+    $actions = (array) $avatar->getThirdPartySetting('ai_avatar', 'actions', []);
+    $form['ai_avatar_actions'] = [
+      '#type' => 'details',
+      '#title' => $this->t('What the avatar does for people'),
+      '#description' => $this->t('Actions the avatar may do for the signed-in person, such as booking or changing an item: always as that person, with their access, and only after they say yes. YAML: a list of items with <code>id</code>, <code>label</code>, <code>operation</code> (create or update), <code>bundle</code> (a content type), <code>roles</code>, <code>fields</code> and <code>user_field</code>.'),
+      '#open' => (bool) $actions,
+      '#tree' => TRUE,
+      '#weight' => 6,
+      'yaml' => [
+        '#type' => 'textarea',
+        '#title' => $this->t('Actions'),
+        '#title_display' => 'invisible',
+        '#rows' => 10,
+        '#default_value' => $actions ? Yaml::encode(array_values($actions)) : '',
+        '#element_validate' => [[self::class, 'validateActions']],
+      ],
+    ];
     $form['#entity_builders'][] = [self::class, 'speechEntityBuilder'];
+  }
+
+  /**
+   * Checks the actions YAML: a list of actions on existing content types.
+   */
+  public static function validateActions(array $element, FormStateInterface $form_state): void {
+    $yaml = trim((string) $element['#value']);
+    if ($yaml === '') {
+      return;
+    }
+    try {
+      $actions = Yaml::decode($yaml);
+    }
+    catch (InvalidDataTypeException $e) {
+      $form_state->setError($element, t('The actions are not valid YAML: @message', ['@message' => $e->getMessage()]));
+      return;
+    }
+    if (!is_array($actions) || !array_is_list($actions)) {
+      $form_state->setError($element, t('The actions must be a list.'));
+      return;
+    }
+    foreach ($actions as $action) {
+      if (!is_array($action) || empty($action['id']) || empty($action['bundle']) || !preg_match('/^[a-z0-9_]+$/', (string) $action['id'])) {
+        $form_state->setError($element, t('Each action needs a machine name as id and a content type as bundle.'));
+        return;
+      }
+      if (!\Drupal::entityTypeManager()->getStorage('node_type')->load($action['bundle'])) {
+        $form_state->setError($element, t('There is no content type @bundle.', ['@bundle' => $action['bundle']]));
+        return;
+      }
+      if (!in_array($action['operation'] ?? 'create', ['create', 'update'], TRUE)) {
+        $form_state->setError($element, t('An action is either create or update.'));
+        return;
+      }
+    }
   }
 
   /**
    * Entity builder: saves the Drupal AI voice as third-party settings.
    */
   public static function speechEntityBuilder(string $entity_type, AvatarInterface $avatar, array &$form, FormStateInterface $form_state): void {
+    $yaml = trim((string) $form_state->getValue(['ai_avatar_actions', 'yaml'], ''));
+    $actions = $yaml !== '' ? Yaml::decode($yaml) : [];
+    if (is_array($actions) && $actions) {
+      $avatar->setThirdPartySetting('ai_avatar', 'actions', array_map(static fn (array $action): array => [
+        'id' => (string) $action['id'],
+        'label' => (string) ($action['label'] ?? $action['id']),
+        'operation' => (string) ($action['operation'] ?? 'create'),
+        'bundle' => (string) $action['bundle'],
+        'roles' => array_values(array_map('strval', (array) ($action['roles'] ?? []))),
+        'fields' => array_values(array_map('strval', (array) ($action['fields'] ?? []))),
+        'user_field' => (string) ($action['user_field'] ?? ''),
+      ], $actions));
+    }
+    else {
+      $avatar->unsetThirdPartySetting('ai_avatar', 'actions');
+    }
     $values = (array) $form_state->getValue('ai_avatar_speech', []);
     $provider_model = trim((string) ($values['provider_model'] ?? ''));
     if ($provider_model === '') {
@@ -314,6 +384,15 @@ final class AiAvatarHooks {
       // A Drupal AI voice: where the chat gets the audio of what it says.
       if ($this->voice->settings($avatar)) {
         $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['aiVoice'] = Url::fromRoute('ai_avatar.speech', ['avatar' => $avatar->id()])->toString();
+      }
+      // Actions: where the Yes and No of the card the avatar shows go. The
+      // zeros stand for the token the card carries.
+      if ($avatar->getThirdPartySetting('ai_avatar', 'actions', [])) {
+        $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['actionUrl'] = Url::fromRoute('ai_avatar.action', [
+          'avatar' => $avatar->id(),
+          'token' => str_repeat('0', 32),
+          'answer' => 'yes',
+        ])->toString();
       }
       $build['#attributes']['class'][] = 'ai-avatar-chatbot';
       $cache = $cache->merge(CacheableMetadata::createFromRenderArray($avatar_build));

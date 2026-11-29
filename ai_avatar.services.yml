@@ -22,3 +22,7 @@ services:
     class: Drupal\ai_avatar\AvatarVoice
     arguments: ['@ai.provider', '@cache.default']
   Drupal\ai_avatar\AvatarVoice: '@ai_avatar.voice'
+  ai_avatar.actions:
+    class: Drupal\ai_avatar\AvatarActions
+    autowire: true
+  Drupal\ai_avatar\AvatarActions: '@ai_avatar.actions'

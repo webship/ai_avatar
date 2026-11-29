@@ -11,3 +11,19 @@ ai_avatar.speech:
     parameters:
       avatar:
         type: 'entity:avatar'
+
+ai_avatar.action:
+  path: '/avatar/{avatar}/action/{token}/{answer}'
+  defaults:
+    _controller: '\Drupal\ai_avatar\Controller\AvatarActionController::answer'
+  methods: [POST]
+  requirements:
+    _entity_access: 'avatar.view'
+    _user_is_logged_in: 'TRUE'
+    _csrf_request_header_token: 'TRUE'
+    token: '[a-f0-9]{32}'
+    answer: 'yes|no'
+  options:
+    parameters:
+      avatar:
+        type: 'entity:avatar'

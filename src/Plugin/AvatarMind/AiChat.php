@@ -43,6 +43,11 @@ final class AiChat extends AvatarMindBase {
     'ai_avatar:who',
     'ai_avatar:lookup',
     'ai_avatar:read',
+    'ai_avatar:actions',
+    'ai_avatar:propose',
+    'ai_avatar:confirm',
+    'ai_avatar:mine',
+    'ai_avatar:open',
   ];
 
   /**
@@ -227,9 +232,12 @@ final class AiChat extends AvatarMindBase {
       }
     }
     finally {
+      $cues = $this->context->takeCues();
       $this->context->clear();
     }
-    return $this->parser->parse($answer ? $answer->getText() : '');
+    $reply = $this->parser->parse($answer ? $answer->getText() : '');
+    // What the tools asked the page to do: a Yes/No card, a page to open.
+    return $cues ? new AvatarReply($reply->text, $reply->gesture, $reply->actions + $cues) : $reply;
   }
 
   /**
@@ -280,6 +288,18 @@ final class AiChat extends AvatarMindBase {
     }
     if ($avatar->getKnowledgeSettings()['bundles']) {
       $ids = [...$ids, 'ai_avatar:lookup', 'ai_avatar:read'];
+    }
+    // The avatar acts for the person when it has actions, which the tools
+    // check against the person's roles and access.
+    if ($avatar->getThirdPartySetting('ai_avatar', 'actions', [])) {
+      $ids = [
+        ...$ids,
+        'ai_avatar:actions',
+        'ai_avatar:propose',
+        'ai_avatar:confirm',
+        'ai_avatar:mine',
+        'ai_avatar:open',
+      ];
     }
     $tools = [];
     foreach ($ids as $id) {

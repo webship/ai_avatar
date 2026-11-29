@@ -71,3 +71,37 @@ avatar.avatar.*.third_party.ai_avatar:
         voice:
           type: string
           label: 'The voice of the provider'
+    actions:
+      type: sequence
+      label: 'What the avatar may do for the signed-in person'
+      sequence:
+        type: mapping
+        label: 'Action'
+        mapping:
+          id:
+            type: string
+            label: 'Machine name'
+          label:
+            type: label
+            label: 'Label'
+          operation:
+            type: string
+            label: 'create or update'
+          bundle:
+            type: string
+            label: 'Content type'
+          roles:
+            type: sequence
+            label: 'Roles that may do it; empty for everyone signed in'
+            sequence:
+              type: string
+              label: 'Role'
+          fields:
+            type: sequence
+            label: 'Fields the avatar may set'
+            sequence:
+              type: string
+              label: 'Field'
+          user_field:
+            type: string
+            label: 'A user reference field that holds the person, or empty for the author'

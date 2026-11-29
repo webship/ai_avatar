@@ -182,6 +182,12 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
     if (!empty($reply->actions['camera'])) {
       $text .= ' [look]';
     }
+    if (!empty($reply->actions['confirm'])) {
+      $text .= ' [confirm:' . str_replace(']', ')', (string) $reply->actions['confirm']) . ']';
+    }
+    if (!empty($reply->actions['go']) && str_starts_with((string) $reply->actions['go'], '/')) {
+      $text .= ' [go:' . $reply->actions['go'] . ']';
+    }
     return new ChatOutput(new ChatMessage('assistant', $text), [], []);
   }
 
