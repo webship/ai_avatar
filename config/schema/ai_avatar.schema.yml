@@ -56,3 +56,18 @@ block.block.*.third_party.ai_avatar:
     topics:
       type: string
       label: 'Topics: the vocabulary whose top terms are shown'
+
+avatar.avatar.*.third_party.ai_avatar:
+  type: mapping
+  label: 'AI Avatar'
+  mapping:
+    speech:
+      type: mapping
+      label: 'Drupal AI voice'
+      mapping:
+        provider_model:
+          type: string
+          label: 'Text to speech provider and model'
+        voice:
+          type: string
+          label: 'The voice of the provider'

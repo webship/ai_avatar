@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\ai_avatar\Hook;
 
+use Drupal\ai_avatar\AvatarVoice;
 use Drupal\ai_avatar\ChatPanel;
 use Drupal\avatar\AvatarBuilder;
 use Drupal\avatar\Entity\AvatarInterface;
@@ -15,6 +16,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Theme\ThemeManagerInterface;
+use Drupal\Core\Url;
 
 /**
  * Puts the avatar above a Drupal AI chatbot that talks through it.
@@ -40,7 +42,61 @@ final class AiAvatarHooks {
     private readonly AvatarBuilder $builder,
     private readonly ThemeManagerInterface $themeManager,
     private readonly ChatPanel $chatPanel,
+    private readonly AvatarVoice $voice,
   ) {}
+
+  /**
+   * Implements hook_form_BASE_FORM_ID_alter() for the avatar form.
+   *
+   * A Drupal AI voice: a text to speech provider and model, and its voice.
+   */
+  #[Hook('form_avatar_form_alter')]
+  public function avatarFormAlter(array &$form, FormStateInterface $form_state): void {
+    $avatar = $form_state->getFormObject()->getEntity();
+    if (!$avatar instanceof AvatarInterface) {
+      return;
+    }
+    $speech = (array) $avatar->getThirdPartySetting('ai_avatar', 'speech', []);
+    $form['ai_avatar_speech'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Drupal AI voice'),
+      '#description' => $this->t("Speak with a text to speech provider of Drupal AI, such as ElevenLabs, instead of the browser's voice. What the avatar says goes to the provider, under its own privacy terms. When the provider fails, the browser's voice speaks."),
+      '#open' => !empty($speech['provider_model']),
+      '#tree' => TRUE,
+      '#weight' => 5,
+      'provider_model' => [
+        '#type' => 'select',
+        '#title' => $this->t('Provider and model'),
+        '#options' => $this->voice->modelOptions(),
+        '#empty_option' => $this->t("- The browser's voice -"),
+        '#default_value' => $speech['provider_model'] ?? '',
+      ],
+      'voice' => [
+        '#type' => 'textfield',
+        '#title' => $this->t('Voice'),
+        '#description' => $this->t('The voice of the provider. For ElevenLabs: <code>Name :: voice ID</code>, such as <code>Rachel :: 21m00Tcm4TlvDq8ikWAM</code>.'),
+        '#default_value' => $speech['voice'] ?? '',
+        '#maxlength' => 255,
+      ],
+    ];
+    $form['#entity_builders'][] = [self::class, 'speechEntityBuilder'];
+  }
+
+  /**
+   * Entity builder: saves the Drupal AI voice as third-party settings.
+   */
+  public static function speechEntityBuilder(string $entity_type, AvatarInterface $avatar, array &$form, FormStateInterface $form_state): void {
+    $values = (array) $form_state->getValue('ai_avatar_speech', []);
+    $provider_model = trim((string) ($values['provider_model'] ?? ''));
+    if ($provider_model === '') {
+      $avatar->unsetThirdPartySetting('ai_avatar', 'speech');
+      return;
+    }
+    $avatar->setThirdPartySetting('ai_avatar', 'speech', [
+      'provider_model' => $provider_model,
+      'voice' => trim((string) ($values['voice'] ?? '')),
+    ]);
+  }
 
   /**
    * Implements hook_ai_chatbot_style_modules_alter().
@@ -255,6 +311,10 @@ final class AiAvatarHooks {
       unset($attached['import_maps'], $attached['html_head']);
       $build['#attached'] = array_merge_recursive($build['#attached'] ?? [], $attached);
       $build['#attributes']['data-ai-avatar'] = $avatar->id();
+      // A Drupal AI voice: where the chat gets the audio of what it says.
+      if ($this->voice->settings($avatar)) {
+        $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['aiVoice'] = Url::fromRoute('ai_avatar.speech', ['avatar' => $avatar->id()])->toString();
+      }
       $build['#attributes']['class'][] = 'ai-avatar-chatbot';
       $cache = $cache->merge(CacheableMetadata::createFromRenderArray($avatar_build));
     }

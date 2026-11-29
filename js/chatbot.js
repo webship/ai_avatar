@@ -325,7 +325,10 @@
         pauseMs: this.abilities.pause_ms,
         // While it speaks an answer, what is heard is let go.
         busy: () =>
-          Boolean(window.speechSynthesis && window.speechSynthesis.speaking),
+          Boolean(
+            this.speakingAi ||
+              (window.speechSynthesis && window.speechSynthesis.speaking),
+          ),
         onPhrase: (text) => {
           if (typeof this.chat.submitUserMessage === 'function') {
             this.chat.submitUserMessage({ text });
@@ -527,12 +530,117 @@
     }
 
     speak(text) {
-      if (
-        !this.abilities.speaking ||
-        this.muted ||
-        !text ||
-        !('speechSynthesis' in window)
-      ) {
+      if (!this.abilities.speaking || this.muted || !text) {
+        return;
+      }
+      // A Drupal AI voice (such as ElevenLabs), when the avatar has one.
+      if (this.settings.aiVoice && !this.aiVoiceFailed) {
+        this.speakAi(text);
+        return;
+      }
+      this.speakBrowser(text);
+    }
+
+    /**
+     * Speaks with the avatar's Drupal AI voice, the mouth following loudness.
+     *
+     * @param {string} text
+     *   What it says.
+     */
+    async speakAi(text) {
+      this.stopSpeaking();
+      try {
+        if (!this.speechToken) {
+          this.speechToken = fetch(this.settings.tokenUrl).then((r) =>
+            r.text(),
+          );
+        }
+        const response = await fetch(this.settings.aiVoice, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': await this.speechToken,
+          },
+          body: JSON.stringify({ text }),
+        });
+        if (!response.ok) {
+          throw new Error(`The voice answered ${response.status}.`);
+        }
+        const url = URL.createObjectURL(await response.blob());
+        const audio = new Audio(url);
+        this.audio = audio;
+        this.speakingAi = true;
+        const done = () => {
+          this.speakingAi = false;
+          if (this.stage) {
+            this.stage.talking(false);
+          }
+          URL.revokeObjectURL(url);
+        };
+        audio.addEventListener('ended', done);
+        audio.addEventListener('error', done);
+        audio.addEventListener('play', () => {
+          if (this.stage) {
+            this.stage.talking(true);
+          }
+          this.followLoudness(audio);
+        });
+        await audio.play();
+      } catch (error) {
+        // Once the provider fails, the browser speaks for the rest of the visit.
+        this.aiVoiceFailed = true;
+        this.speakingAi = false;
+        this.speakBrowser(text);
+      }
+    }
+
+    /**
+     * Opens and shapes the mouth while the audio is loud.
+     *
+     * @param {HTMLAudioElement} audio
+     *   The audio playing.
+     */
+    followLoudness(audio) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context || !this.stage) {
+        return;
+      }
+      try {
+        this.audioContext = this.audioContext || new Context();
+        const source = this.audioContext.createMediaElementSource(audio);
+        const analyser = this.audioContext.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        analyser.connect(this.audioContext.destination);
+        const samples = new Uint8Array(analyser.fftSize);
+        const shapes = ['aa', 'oh', 'ee', 'ou', 'ih'];
+        let shape = 0;
+        let last = 0;
+        const tick = (time) => {
+          if (this.audio !== audio || audio.paused || audio.ended) {
+            return;
+          }
+          analyser.getByteTimeDomainData(samples);
+          let sum = 0;
+          for (let i = 0; i < samples.length; i += 1) {
+            const v = (samples[i] - 128) / 128;
+            sum += v * v;
+          }
+          if (Math.sqrt(sum / samples.length) > 0.04 && time - last > 110) {
+            last = time;
+            shape = (shape + 1) % shapes.length;
+            this.stage.mouth(shapes[shape]);
+          }
+          window.requestAnimationFrame(tick);
+        };
+        window.requestAnimationFrame(tick);
+      } catch (error) {
+        // Without Web Audio the avatar still talks, its mouth just keeps time.
+      }
+    }
+
+    speakBrowser(text) {
+      if (!('speechSynthesis' in window)) {
         return;
       }
       const voice = this.settings.voice || {};
@@ -571,6 +679,11 @@
     stopSpeaking() {
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
+      }
+      if (this.audio) {
+        this.audio.pause();
+        this.audio = null;
+        this.speakingAi = false;
       }
       if (this.stage) {
         this.stage.talking(false);

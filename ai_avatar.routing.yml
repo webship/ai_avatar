@@ -1,0 +1,13 @@
+ai_avatar.speech:
+  path: '/avatar/{avatar}/speech'
+  defaults:
+    _controller: '\Drupal\ai_avatar\Controller\AvatarSpeechController::speech'
+  methods: [POST]
+  requirements:
+    _entity_access: 'avatar.view'
+    _user_is_logged_in: 'TRUE'
+    _csrf_request_header_token: 'TRUE'
+  options:
+    parameters:
+      avatar:
+        type: 'entity:avatar'

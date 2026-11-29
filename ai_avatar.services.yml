@@ -18,3 +18,7 @@ services:
     class: Drupal\ai_avatar\ChatPanel
     autowire: true
   Drupal\ai_avatar\ChatPanel: '@ai_avatar.chat_panel'
+  ai_avatar.voice:
+    class: Drupal\ai_avatar\AvatarVoice
+    arguments: ['@ai.provider', '@cache.default']
+  Drupal\ai_avatar\AvatarVoice: '@ai_avatar.voice'

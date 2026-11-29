@@ -98,6 +98,29 @@ talking, and with the access of the person talking. The chat mind offers the
 people tools to an avatar that remembers people, and the lookup tools to one
 that may look content up (*What it may look up* on the avatar's page).
 
+## A Drupal AI voice
+
+An avatar can speak with a text to speech provider of Drupal AI, such as
+[ElevenLabs](https://www.drupal.org/project/elevenlabs), instead of the
+browser's voice: on the avatar's form, *Drupal AI voice* takes the provider
+and model and the provider's voice (for ElevenLabs, `Name :: voice ID`, your
+own cloned voice included when the site's ElevenLabs key is of the account
+that owns it). Recipes set it as the avatar's third-party settings:
+
+```yaml
+third_party_settings:
+  ai_avatar:
+    speech:
+      provider_model: elevenlabs__eleven_multilingual_v2
+      voice: 'Name :: voice ID'
+```
+
+What the avatar says goes to the provider, under its own privacy terms, one
+sentence at a time (at most 1200 characters), only for people who are logged
+in, at most 200 sentences an hour each. A sentence spoken once is kept for a
+week, so it is not paid for twice. The chat moves the avatar's mouth with the
+loudness of the audio; when the provider fails, the browser's voice speaks.
+
 ## Children and privacy
 
 Each mind has a *Who talks to it* setting. When children may talk to it, or
