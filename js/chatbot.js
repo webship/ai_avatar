@@ -510,6 +510,9 @@
         to === '3d' ? Drupal.t('2D') : Drupal.t('3D'),
         to === '3d' ? 'picture' : 'cube',
       );
+      // The button is at the foot of the panel: bring the avatar back into
+      // view, so the person sees the switch.
+      this.panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       if (to === '2d') {
         this.showFlat();
         return;
