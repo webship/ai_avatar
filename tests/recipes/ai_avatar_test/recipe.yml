@@ -27,6 +27,12 @@ config:
             provider_id: echoai
             model_id: gpt-test
     avatar.avatar.druplicon:
+      setAbilities:
+        microphone: true
+        wake_word: true
+        wake_names: 'Drupal drop'
+        pause_ms: 800
+        space_to_talk: true
       setMind:
         plugin_id: ai_chat
         settings:

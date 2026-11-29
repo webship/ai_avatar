@@ -46,6 +46,7 @@
     camera:
       '<path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.2l1.5-2h7.6l1.5 2h2.2A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.5"/>',
     look: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    ear: '<path d="M7 9a5 5 0 0 1 10 0c0 3-3 3.5-3 6.5a2.5 2.5 0 0 1-5 0"/><path d="M10 9.5a2 2 0 0 1 4 0"/>',
   };
 
   /**
@@ -289,10 +290,113 @@
         );
         this.lookButton.hidden = true;
       }
+      this.setUpEar(tools);
       if (dock && dock.children.length) {
         dock.hidden = false;
       }
       this.chat.parentNode.insertBefore(panel, this.chat);
+    }
+
+    /**
+     * The ear of the Avatar module: listen for its name, and hold Space to talk.
+     *
+     * @param {HTMLElement} tools
+     *   Where its button goes.
+     */
+    setUpEar(tools) {
+      if (
+        !this.abilities.microphone ||
+        !Drupal.AvatarEar ||
+        !Drupal.AvatarEar.supported
+      ) {
+        return;
+      }
+      const label = this.settings.label || '';
+      const names = [label]
+        .concat(String(this.abilities.wake_names || '').split(','))
+        .map((name) => name.trim())
+        .filter(Boolean);
+      this.ear = new Drupal.AvatarEar({
+        lang:
+          (this.settings.voice && this.settings.voice.langcode) ||
+          document.documentElement.lang ||
+          'en',
+        names,
+        pauseMs: this.abilities.pause_ms,
+        // While it speaks an answer, what is heard is let go.
+        busy: () =>
+          Boolean(window.speechSynthesis && window.speechSynthesis.speaking),
+        onPhrase: (text) => {
+          if (typeof this.chat.submitUserMessage === 'function') {
+            this.chat.submitUserMessage({ text });
+          }
+        },
+        onCalled: () => {
+          this.setState(Drupal.t('Yes? I am listening.'));
+          if (this.stage) {
+            this.stage.gesture('nod');
+          }
+        },
+        onState: (mode) => {
+          this.block.dataset.ear = mode || '';
+          if (this.wakeButton) {
+            this.wakeButton.setAttribute(
+              'aria-pressed',
+              String(mode === 'wake'),
+            );
+          }
+          if (mode === 'wake') {
+            this.setState(
+              Drupal.t('Listening for “@name”…', { '@name': label }),
+            );
+          } else {
+            this.setState(mode ? Drupal.t('Listening…') : '');
+          }
+        },
+        onBlocked: () =>
+          this.setState(
+            Drupal.t(
+              'The microphone is blocked. Allow it for this site in the address bar of the browser, then press the button again.',
+            ),
+          ),
+      });
+      if (this.abilities.wake_word) {
+        this.wakeButton = makeButton(
+          tools,
+          Drupal.t('Listen for “@name”', { '@name': label }),
+          () => this.ear.wake(this.ear.mode !== 'wake'),
+          'ear',
+        );
+      }
+      if (this.abilities.space_to_talk) {
+        // Hold Space anywhere on the page, when no field is being typed in. The
+        // first avatar chat of the page answers it.
+        const typing = (target) =>
+          target &&
+          (target.isContentEditable ||
+            target.closest('deep-chat') ||
+            /^(input|textarea|select|button)$/i.test(target.tagName));
+        const first = () =>
+          document.querySelector('[data-ai-avatar]') === this.block;
+        document.addEventListener('keydown', (event) => {
+          if (
+            event.code === 'Space' &&
+            !event.repeat &&
+            !typing(event.target) &&
+            first()
+          ) {
+            event.preventDefault();
+            this.stopSpeaking();
+            this.ear.hold();
+          }
+        });
+        document.addEventListener('keyup', (event) => {
+          if (event.code === 'Space' && !typing(event.target) && first()) {
+            event.preventDefault();
+            this.ear.release();
+          }
+        });
+      }
     }
 
     setState(text) {
@@ -312,6 +416,9 @@
         this.stage = await module.createStage(this.canvas, {
           model: this.settings.model,
           moves: Boolean(this.abilities.moves) && !still,
+          // The site's own moves (the avatar studio), which its mind may name.
+          customMoves:
+            (drupalSettings.avatar && drupalSettings.avatar.moves) || {},
         });
         this.panel.classList.add('ai-avatar--ready');
         if (this.flyButton) {

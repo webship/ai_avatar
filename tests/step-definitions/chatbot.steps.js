@@ -3,7 +3,7 @@
  * Steps for the avatar of the Drupal AI chatbot (DeepChat), whose chat lives
  * in the deep-chat element's shadow DOM.
  */
-const { When, Then } = require('@cucumber/cucumber');
+const { Given, When, Then } = require('@cucumber/cucumber');
 
 const seconds = (value, fallback) => (parseInt(value || String(fallback), 10)) * 1000;
 
@@ -160,4 +160,61 @@ When(/^I start a new chat$/, async function () {
   this.page.once('dialog', (dialog) => dialog.accept());
   await this.page.getByRole('button', { name: 'Chat options', exact: true }).click();
   await this.page.getByRole('menuitem', { name: 'New chat', exact: true }).click();
+});
+
+// A test microphone: the browser's speech recognition is replaced, before the
+// page loads, by one that hears what a step says, so the ear can be tested
+// without a voice.
+const TEST_MICROPHONE = () => {
+  const ears = [];
+  class TestRecognition {
+    constructor() {
+      this.continuous = false;
+      this.interimResults = false;
+      this.lang = 'en';
+      this.running = false;
+      ears.push(this);
+    }
+
+    start() {
+      this.running = true;
+      setTimeout(() => this.onstart && this.onstart(), 0);
+    }
+
+    stop() {
+      if (!this.running) return;
+      this.running = false;
+      setTimeout(() => this.onend && this.onend(), 10);
+    }
+
+    abort() {
+      this.running = false;
+    }
+  }
+  window.SpeechRecognition = TestRecognition;
+  window.webkitSpeechRecognition = TestRecognition;
+  window.__avatarHear = (text) => {
+    const ear = [...ears].reverse().find((one) => one.running);
+    if (!ear) return false;
+    const result = [{ transcript: text }];
+    result.isFinal = true;
+    ear.onresult({ resultIndex: 0, results: [result] });
+    return true;
+  };
+};
+
+Given(/^the browser hears with a test microphone$/, async function () {
+  await this.page.addInitScript(TEST_MICROPHONE);
+});
+
+When(/^the test microphone hears "([^"]*)"$/, async function (text) {
+  await this.page.waitForFunction(() => window.__avatarHear && document.querySelector('[data-ear]:not([data-ear=""])'), null, { timeout: 10000 });
+  const heard = await this.page.evaluate((said) => window.__avatarHear(said), text);
+  if (!heard) {
+    throw new Error('The microphone is not listening.');
+  }
+});
+
+When(/^I press the avatar's "([^"]*)" button$/, async function (label) {
+  await this.page.locator('.ai-avatar__button', { hasText: label }).first().click();
 });

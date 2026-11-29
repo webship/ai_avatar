@@ -8,6 +8,7 @@ chatbot:
   dependencies:
     - core/drupal
     - core/drupalSettings
+    - avatar/ear
 
 chatbot_inline:
   version: VERSION
