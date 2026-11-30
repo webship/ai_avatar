@@ -106,6 +106,16 @@ ask for reduced motion. The 2D/3D button in the panel's dock shows the 3D
 avatar, which loads only then; the person's browser remembers the choice. An
 avatar can open in 3D instead: *The chat opens with* on its form.
 
+## Avatar and voice
+
+The *Avatar and voice* button opens a menu for the person: the size of the
+avatar (Small to Huge), a color for each part of the character (in the 3D
+view), and a voice of their browser, which they hear in place of the site's
+voice. Their choices are kept in their browser, the same choices the Avatar
+module's own avatar reads, and *Back to the site's look* clears them. The
+site's own size and colors are the avatar's *Look* settings in the Avatar
+module.
+
 ## When the AI is down
 
 When the chat model is missing, or its provider does not answer (down, out of

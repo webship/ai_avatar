@@ -244,3 +244,71 @@
     animation: none;
   }
 }
+.ai-avatar__settings {
+  display: grid;
+  margin: 0.5rem 0;
+  padding: 0.75rem;
+  border: 1px solid rgb(0, 0, 0, 0.12);
+  border-radius: 0.75rem;
+  background: rgb(255, 255, 255, 0.92);
+  gap: 0.6rem;
+}
+.ai-avatar__settings[hidden] {
+  display: none;
+}
+.ai-avatar__settings-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.ai-avatar__settings-title {
+  flex-basis: 100%;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.ai-avatar__settings-note {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.ai-avatar__chip {
+  padding: 0.2rem 0.6rem;
+  cursor: pointer;
+  color: inherit;
+  border: 1px solid rgb(0, 0, 0, 0.2);
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+}
+.ai-avatar__chip[aria-pressed="true"] {
+  color: #fff;
+  border-color: var(--gin-color-primary, #0074e0);
+  background: var(--gin-color-primary, #0074e0);
+}
+.ai-avatar__chip:focus-visible,
+.ai-avatar__color input:focus-visible {
+  outline: 2px solid var(--gin-color-primary, #0074e0);
+  outline-offset: 2px;
+}
+.ai-avatar__color {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+}
+.ai-avatar__color input {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  cursor: pointer;
+  border: 1px solid rgb(0, 0, 0, 0.2);
+  border-radius: 0.35rem;
+  background: none;
+}
+.ai-avatar__voice {
+  max-width: 100%;
+}
+.ai-avatar__settings-reset {
+  justify-self: start;
+}
