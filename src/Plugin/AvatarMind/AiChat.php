@@ -15,6 +15,7 @@ use Drupal\ai_avatar\AvatarPrompt;
 use Drupal\ai_avatar\ReplyParser;
 use Drupal\avatar\Attribute\AvatarMind;
 use Drupal\avatar\AvatarMindBase;
+use Drupal\avatar\AvatarMindManager;
 use Drupal\avatar\AvatarReply;
 use Drupal\avatar\AvatarTurn;
 use Drupal\avatar\Entity\AvatarInterface;
@@ -86,6 +87,33 @@ final class AiChat extends AvatarMindBase {
   protected LoggerInterface $logger;
 
   /**
+   * The mind plugin manager, for the scripted answers when the AI is down.
+   */
+  protected AvatarMindManager $minds;
+
+  /**
+   * What it answers by itself when no AI answers, after the site's own.
+   */
+  protected const DEFAULT_ANSWERS = [
+    [
+      'keywords' => 'hello, hi, hey, good morning, good afternoon, good evening, salam',
+      'answer' => 'Hello! My AI mind is resting for a moment, but I am here. Try again in a little while.',
+    ],
+    [
+      'keywords' => 'thank, thanks',
+      'answer' => 'You are welcome!',
+    ],
+    [
+      'keywords' => 'help, what can you do',
+      'answer' => 'When my AI mind is back I can answer your questions and do small jobs for you. Your dashboard has the newest items now.',
+    ],
+    [
+      'keywords' => 'bye, goodbye, see you',
+      'answer' => 'Goodbye! See you soon.',
+    ],
+  ];
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
@@ -96,6 +124,7 @@ final class AiChat extends AvatarMindBase {
     $instance->prompt = $container->get('ai_avatar.prompt');
     $instance->parser = $container->get('ai_avatar.reply_parser');
     $instance->logger = $container->get('logger.factory')->get('ai_avatar');
+    $instance->minds = $container->get('plugin.manager.avatar_mind');
     return $instance;
   }
 
@@ -109,6 +138,8 @@ final class AiChat extends AvatarMindBase {
       'instructions' => '',
       'tools' => TRUE,
       'history' => 10,
+      'fallback_answers' => [],
+      'fallback' => '',
     ];
   }
 
@@ -148,6 +179,24 @@ final class AiChat extends AvatarMindBase {
       '#default_value' => $this->configuration['tools'],
       '#description' => $this->t('Lets the model look up the people the avatar knows and keep notes about them, when the avatar remembers people and the model can call tools.'),
     ];
+    $lines = [];
+    foreach ($this->configuration['fallback_answers'] as $answer) {
+      $lines[] = $answer['keywords'] . ' | ' . $answer['answer'];
+    }
+    $form['fallback_answers'] = [
+      '#type' => 'textarea',
+      '#title' => $this->t('When the AI is down'),
+      '#default_value' => implode("\n", $lines),
+      '#rows' => 4,
+      '#description' => $this->t('Answers the avatar gives by itself when the AI provider is missing or does not answer. One per line: keywords separated by commas, a vertical bar, then the answer, as in the scripted mind. Greetings, thanks and help have answers of their own.'),
+    ];
+    $form['fallback'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Otherwise'),
+      '#default_value' => $this->configuration['fallback'],
+      '#maxlength' => 255,
+      '#description' => $this->t('What it says to anything else while the AI is down.'),
+    ];
     $form['history'] = [
       '#type' => 'number',
       '#title' => $this->t('Earlier turns it reads'),
@@ -167,6 +216,15 @@ final class AiChat extends AvatarMindBase {
     $this->configuration['instructions'] = trim((string) $form_state->getValue('instructions'));
     $this->configuration['tools'] = (bool) $form_state->getValue('tools');
     $this->configuration['history'] = max(0, min(20, (int) $form_state->getValue('history')));
+    $answers = [];
+    foreach (preg_split('/\r?\n/', (string) $form_state->getValue('fallback_answers')) as $line) {
+      [$keywords, $answer] = array_map('trim', explode('|', $line, 2)) + ['', ''];
+      if ($keywords !== '' && $answer !== '') {
+        $answers[] = ['keywords' => $keywords, 'answer' => $answer];
+      }
+    }
+    $this->configuration['fallback_answers'] = $answers;
+    $this->configuration['fallback'] = trim((string) $form_state->getValue('fallback'));
   }
 
   /**
@@ -194,7 +252,7 @@ final class AiChat extends AvatarMindBase {
       }
     }
     if (!$provider || $model === '') {
-      return new AvatarReply((string) $this->t('I have no mind yet. Please ask the site builder to set up a chat model in Drupal AI.'), 'shrug');
+      return $this->fallbackReply($turn);
     }
 
     $messages = [];
@@ -218,17 +276,28 @@ final class AiChat extends AvatarMindBase {
     $this->context->set($turn);
     try {
       $answer = NULL;
-      for ($round = 0; $round < self::TOOL_ROUNDS; $round++) {
-        $answer = $provider->chat($input, $model, ['ai_avatar', 'ai_avatar:' . $turn->avatar->id()])->getNormalized();
-        $calls = $tools ? ($answer->getTools() ?? []) : [];
-        if (!$calls) {
-          break;
+      try {
+        for ($round = 0; $round < self::TOOL_ROUNDS; $round++) {
+          $answer = $provider->chat($input, $model, ['ai_avatar', 'ai_avatar:' . $turn->avatar->id()])->getNormalized();
+          $calls = $tools ? ($answer->getTools() ?? []) : [];
+          if (!$calls) {
+            break;
+          }
+          $messages[] = $answer;
+          foreach ($calls as $call) {
+            $messages[] = $this->runTool($call);
+          }
+          $input->setMessages($messages);
         }
-        $messages[] = $answer;
-        foreach ($calls as $call) {
-          $messages[] = $this->runTool($call);
-        }
-        $input->setMessages($messages);
+      }
+      catch (\Throwable $e) {
+        // The provider is down, out of credit or refuses: the avatar still
+        // answers, from its own words.
+        $this->logger->warning('The AI provider did not answer the avatar @avatar: @message', [
+          '@avatar' => $turn->avatar->id(),
+          '@message' => $e->getMessage(),
+        ]);
+        return $this->fallbackReply($turn);
       }
     }
     finally {
@@ -331,6 +400,17 @@ final class AiChat extends AvatarMindBase {
     $answer = new ChatMessage('tool', $result);
     $answer->setToolsId($call->getToolId());
     return $answer;
+  }
+
+  /**
+   * Answers by itself, as the scripted mind does, when no AI answers.
+   */
+  protected function fallbackReply(AvatarTurn $turn): AvatarReply {
+    $scripted = $this->minds->createInstance('scripted', [
+      'answers' => [...$this->configuration['fallback_answers'], ...self::DEFAULT_ANSWERS],
+      'fallback' => $this->configuration['fallback'] ?: (string) $this->t('My AI mind is resting for a moment. Please try again soon; your dashboard has the newest items meanwhile.'),
+    ]);
+    return $scripted->respond($turn);
   }
 
 }

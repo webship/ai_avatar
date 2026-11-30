@@ -106,6 +106,15 @@ ask for reduced motion. The 2D/3D button in the panel's dock shows the 3D
 avatar, which loads only then; the person's browser remembers the choice. An
 avatar can open in 3D instead: *The chat opens with* on its form.
 
+## When the AI is down
+
+When the chat model is missing, or its provider does not answer (down, out of
+credit, refusing), the Drupal AI chat mind answers by itself, as the scripted
+mind does: from the lines under *When the AI is down* on the avatar's mind
+settings (keywords, a vertical bar, the answer), then its own answers to
+greetings, thanks and help, then the *Otherwise* sentence. The failure is
+logged.
+
 ## Doing things for people
 
 An avatar can act for the person who talks with it, such as booking a

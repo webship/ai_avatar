@@ -20,3 +20,4 @@ clubmember
 elevenlabs
 thumbsup
 countfacts
+salam

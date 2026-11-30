@@ -17,6 +17,22 @@ avatar.mind_settings.ai_chat:
     history:
       type: integer
       label: 'Earlier turns it reads'
+    fallback_answers:
+      type: sequence
+      label: 'Answers when the AI is down'
+      sequence:
+        type: mapping
+        label: 'Answer'
+        mapping:
+          keywords:
+            type: label
+            label: 'Keywords'
+          answer:
+            type: label
+            label: 'Answer'
+    fallback:
+      type: label
+      label: 'What it says to anything else while the AI is down'
 
 avatar.mind_settings.ai_assistant:
   type: mapping
