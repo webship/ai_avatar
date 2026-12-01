@@ -489,7 +489,12 @@
      */
     showFlat() {
       this.panel.classList.add('ai-avatar--2d', 'ai-avatar--ready');
-      this.picture.src = this.settings.picture || this.settings.icon || '';
+      const picked = this.pickedCharacter();
+      this.picture.src =
+        (picked && picked.picture) ||
+        this.settings.picture ||
+        this.settings.icon ||
+        '';
       this.picture.hidden = false;
       this.stage = flatStage(this.picture);
       if (this.flyButton) {
@@ -542,7 +547,7 @@
       try {
         const module = await import(this.settings.stage);
         this.stage = await module.createStage(this.canvas, {
-          model: this.settings.model,
+          model: (this.pickedCharacter() || {}).model || this.settings.model,
           colors: this.look.colors,
           moves: Boolean(this.abilities.moves) && !still,
           // The site's own moves (the avatar studio), which its mind may name.
@@ -688,7 +693,52 @@
         size: own.size || site.size || 'medium',
         colors: { ...(site.colors || {}), ...(own.colors || {}) },
         voice: own.voice || '',
+        character: own.character || '',
       };
+    }
+
+    /**
+     * The character the person picked, when the site offers it.
+     *
+     * @return {object|null}
+     *   Its keyword, name, model and pictures, or nothing for the site's own.
+     */
+    pickedCharacter() {
+      const list = this.settings.characters || [];
+      return (
+        list.find((one) => this.look && one.id === this.look.character) || null
+      );
+    }
+
+    /**
+     * Shows the picked character's small picture in the panel's header.
+     */
+    applyFace() {
+      const picked = this.pickedCharacter();
+      const icon = (picked && picked.icon) || this.settings.icon;
+      const root = this.panel.closest('.ai-chat-panel') || document;
+      if (icon) {
+        root.querySelectorAll('img.ai-avatar__face').forEach((img) => {
+          img.src = icon;
+        });
+      }
+    }
+
+    /**
+     * Draws the avatar again, with the character now picked.
+     */
+    async redraw() {
+      this.applyFace();
+      if (this.stage3d && this.stage3d.dispose) {
+        this.stage3d.dispose();
+      }
+      this.stage3d = null;
+      if (this.panel.classList.contains('ai-avatar--2d')) {
+        this.showFlat();
+        return;
+      }
+      this.panel.classList.remove('ai-avatar--ready');
+      await this.load3d();
     }
 
     applySize() {
@@ -716,6 +766,7 @@
     setUpLook(tools) {
       this.look = this.mergedLook();
       this.applySize();
+      this.applyFace();
       const menu = document.createElement('div');
       menu.className = 'ai-avatar__settings';
       menu.id = `ai-avatar-settings-${this.settings.id}`;
@@ -773,6 +824,34 @@
         xl: Drupal.t('Very big'),
         huge: Drupal.t('Huge'),
       };
+      const characters = this.settings.characters || [];
+      if (characters.length > 1) {
+        const characterBox = group(Drupal.t('Character'));
+        characters.forEach((one, i) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'ai-avatar__chip ai-avatar__chip--character';
+          const picked = this.look.character || characters[0].id;
+          chip.setAttribute('aria-pressed', String(picked === one.id));
+          const face = document.createElement('img');
+          face.src = one.icon;
+          face.alt = '';
+          face.width = 24;
+          face.height = 24;
+          chip.append(face, ` ${one.label}`);
+          chip.addEventListener('click', async () => {
+            this.saveOwnLook({
+              ...this.ownLook(),
+              character: i === 0 ? '' : one.id,
+            });
+            await this.redraw();
+            // The parts to color are the new character's.
+            this.fillLook(menu);
+          });
+          characterBox.append(chip);
+        });
+      }
+
       const sizeBox = group(Drupal.t('Size'));
       Object.entries(sizes).forEach(([key, name]) => {
         const chip = document.createElement('button');
@@ -855,9 +934,13 @@
       reset.className =
         'ai-avatar__settings-reset button button--small uk-button uk-button-default uk-button-small';
       reset.textContent = Drupal.t("Back to the site's look");
-      reset.addEventListener('click', () => {
+      reset.addEventListener('click', async () => {
+        const hadCharacter = Boolean(this.look.character);
         this.saveOwnLook({});
         this.applySize();
+        if (hadCharacter) {
+          await this.redraw();
+        }
         if (this.stage3d && this.stage3d.colorParts) {
           this.stage3d
             .colorParts()

@@ -312,3 +312,12 @@
 .ai-avatar__settings-reset {
   justify-self: start;
 }
+.ai-avatar__chip--character {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.ai-avatar__chip--character img {
+  border-radius: 50%;
+  background: #fff;
+}

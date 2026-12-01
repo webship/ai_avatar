@@ -28,7 +28,7 @@
   <div class="ai-chat-panel__head">
     <span class="ai-chat-panel__picture">
       {% if ai_avatar_picture %}
-        <img src="{{ ai_avatar_picture }}" alt="" width="46" height="46">
+        <img class="ai-avatar__face" src="{{ ai_avatar_picture }}" alt="" width="46" height="46">
       {% else %}
         {{ ai_mark }}
       {% endif %}
@@ -72,7 +72,7 @@
 {% if ai_avatar_views %}
   <button type="button" class="ai-chat-panel__launcher" hidden aria-label="{{ 'Open the chat with @name'|t({'@name': ai_avatar_title}) }}" title="{{ 'Open the chat with @name'|t({'@name': ai_avatar_title}) }}">
     {% if ai_avatar_picture %}
-      <img src="{{ ai_avatar_picture }}" alt="" width="44" height="44">
+      <img class="ai-avatar__face" src="{{ ai_avatar_picture }}" alt="" width="44" height="44">
     {% else %}
       {{ ai_mark }}
     {% endif %}
