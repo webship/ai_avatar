@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * The module's moves are there, offered to the AI, and played from replies.
+ * The Avatar module's moves are there, offered to the AI, played from replies.
  */
 #[Group('ai_avatar')]
 #[RunTestsInSeparateProcesses]
