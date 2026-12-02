@@ -150,6 +150,24 @@ final class ChatPanelTest extends KernelTestBase {
   }
 
   /**
+   * Uninstalling AI Avatar turns off the chatbot blocks that talk through it.
+   */
+  public function testUninstall(): void {
+    $this->installSchema('user', ['users_data']);
+    $avatar = $this->chatBlock('bottom-right', []);
+    $other = $avatar->createDuplicate();
+    $other->set('id', 'other');
+    $settings = $other->get('settings');
+    $settings['chat_processor_plugin'] = 'ai_assistant';
+    $settings['plugin_configuration'] = [];
+    $other->set('settings', $settings)->save();
+
+    $this->container->get('module_installer')->uninstall(['ai_avatar']);
+    $this->assertFalse(Block::load('chat')->status());
+    $this->assertTrue(Block::load('other')->status());
+  }
+
+  /**
    * Creates a DeepChat block.
    */
   private function chatBlock(string $placement, array $panel): Block {

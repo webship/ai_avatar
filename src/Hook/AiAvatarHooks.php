@@ -50,6 +50,27 @@ final class AiAvatarHooks {
   ) {}
 
   /**
+   * Implements hook_module_preuninstall().
+   *
+   * Turns off the chatbot blocks that talk through an avatar before AI Avatar
+   * goes: without its chat processor, the chatbot block would fail on every
+   * page. They come back on by hand, with another processor or after AI
+   * Avatar is installed again.
+   */
+  #[Hook('module_preuninstall')]
+  public function modulePreuninstall(string $module): void {
+    if ($module !== 'ai_avatar' || !$this->entityTypeManager->hasDefinition('block')) {
+      return;
+    }
+    $blocks = $this->entityTypeManager->getStorage('block')->loadByProperties(['plugin' => 'ai_deepchat_block']);
+    foreach ($blocks as $block) {
+      if ($block instanceof BlockInterface && $block->status() && ($block->get('settings')['chat_processor_plugin'] ?? '') === 'ai_avatar') {
+        $block->disable()->save();
+      }
+    }
+  }
+
+  /**
    * Implements hook_form_BASE_FORM_ID_alter() for the avatar form.
    *
    * A Drupal AI voice: a text to speech provider and model, and its voice.
