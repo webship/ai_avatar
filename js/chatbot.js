@@ -20,6 +20,27 @@
   const CUE = /^(\s*(?:<p>)?\s*)\[([a-z]{2,16})\]\s*/i;
   const LOOK = /\s*\[look\]\s*/gi;
   const FLY = /\s*\[fly:([^\]]{1,80})\]\s*/i;
+  // What the avatar's screen shows: JSON, base64url-encoded by the site.
+  const SCREEN = /\s*\[screen:([A-Za-z0-9_-]{1,8000})\]\s*/;
+
+  /**
+   * Reads a screen cue.
+   *
+   * @param {string} code
+   *   The base64url text of the cue.
+   *
+   * @return {object|null}
+   *   board, video, open and city, as the site checked them.
+   */
+  function screenOf(code) {
+    try {
+      const raw = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+      const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (error) {
+      return null;
+    }
+  }
   const CONFIRM = /\s*\[confirm:([a-f0-9]{32})\|([^\]]{1,300})\]\s*/i;
   const GO = /\s*\[go:(\/[^\]\s]{0,200})\]\s*/i;
 
@@ -627,6 +648,14 @@
           };
         }
         const pictures = this.pictures();
+        // What the person drew on the screen's board goes with the message.
+        const drawing = this.screenBoard ? this.screenBoard.takeDrawing() : '';
+        if (drawing && outgoing.body) {
+          outgoing.body.contexts = {
+            ...(outgoing.body.contexts || {}),
+            avatar_drawing: drawing,
+          };
+        }
         if (pictures.length && outgoing.body) {
           outgoing.body.contexts = {
             ...(outgoing.body.contexts || {}),
@@ -652,6 +681,11 @@
           if (cue) {
             [, , gesture] = cue;
             value = cue[1] + value.slice(cue[0].length);
+          }
+          const screen = value.match(SCREEN);
+          if (screen) {
+            value = value.replace(SCREEN, ' ');
+            this.showScreen(screenOf(screen[1]));
           }
           const fly = value.match(FLY);
           if (fly) {
@@ -682,6 +716,63 @@
         }
         return incoming;
       };
+    }
+
+    /**
+     * Shows what the avatar puts on its screen, beside the page.
+     *
+     * @param {object|null} data
+     *   board (lines), video, open (a page) and city, as the site checked
+     *   them.
+     */
+    showScreen(data) {
+      if (!data || !Drupal.AvatarBoard) {
+        return;
+      }
+      if (!this.screenBox) {
+        const box = document.createElement('section');
+        box.className = 'ai-avatar-screen';
+        box.setAttribute(
+          'aria-label',
+          Drupal.t("@name's screen", { '@name': this.settings.label }),
+        );
+        box.innerHTML =
+          '<div class="ai-avatar-screen__head"><strong></strong><button type="button" class="ai-avatar-screen__close"></button></div><div class="ai-avatar-screen__body"></div>';
+        box.querySelector('strong').textContent = this.settings.label;
+        const close = box.querySelector('.ai-avatar-screen__close');
+        close.textContent = '×';
+        close.setAttribute('aria-label', Drupal.t('Close the screen'));
+        close.addEventListener('click', () => {
+          this.screenBoard.closeVideo(true);
+          this.screenBoard.closePage(true);
+          this.screenBoard.closeCity(true);
+          box.hidden = true;
+        });
+        document.body.append(box);
+        this.screenBox = box;
+        this.screenBoard = new Drupal.AvatarBoard(
+          box.querySelector('.ai-avatar-screen__body'),
+          this.settings.label,
+          {
+            draw: Boolean(this.abilities.board),
+            map: this.settings.map || null,
+          },
+        );
+      }
+      this.screenBox.hidden = false;
+      const board = this.screenBoard;
+      if (Array.isArray(data.board) && data.board.length) {
+        board.write(data.board);
+      }
+      if (data.video) {
+        board.showVideo(data.video);
+      }
+      if (data.open) {
+        board.showPage(data.open);
+      }
+      if (data.city) {
+        board.showCity(data.city);
+      }
     }
 
     askToLook() {

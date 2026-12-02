@@ -67,6 +67,13 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
   protected LanguageManagerInterface $languageManager;
 
   /**
+   * The Avatar module's screen, or NULL before it has one.
+   *
+   * @var \Drupal\avatar\AvatarScreen|null
+   */
+  protected ?object $screen = NULL;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
@@ -75,6 +82,9 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
     $instance->minds = $container->get('plugin.manager.avatar_mind');
     $instance->currentUser = $container->get('current_user');
     $instance->languageManager = $container->get('language_manager');
+    // The Avatar module's screen (board, videos, browser, cities), when it
+    // has one.
+    $instance->screen = $container->has('avatar.screen') ? $container->get('avatar.screen') : NULL;
     return $instance;
   }
 
@@ -162,6 +172,14 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
 
     $contexts = $input->getRequestMetadataValue('contexts');
     $images = $this->pictures($avatar, is_array($contexts) ? ($contexts['avatar_images'] ?? []) : []);
+    // What the person drew on the avatar's board goes like a picture.
+    $drawing = is_array($contexts) ? (string) ($contexts['avatar_drawing'] ?? '') : '';
+    if ($drawing !== '' && $avatar->getAbility('board')) {
+      $image = $this->decode($drawing);
+      if ($image) {
+        $images[] = $image;
+      }
+    }
     $turn = new AvatarTurn(
       $avatar,
       mb_substr($message, 0, 2000),
@@ -172,6 +190,9 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
       $this->page(is_array($contexts) ? ($contexts['avatar_page'] ?? []) : []),
     );
     $reply = $this->minds->getMind($avatar)->respond($turn);
+    if ($this->screen) {
+      $reply = $this->screen->apply($avatar, $reply);
+    }
 
     // The gesture and the wish to look travel as bracketed cues; the chatbot
     // script of this module takes them out of what people read.
@@ -187,6 +208,10 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
     }
     if (!empty($reply->actions['go']) && str_starts_with((string) $reply->actions['go'], '/')) {
       $text .= ' [go:' . $reply->actions['go'] . ']';
+    }
+    // What the screen shows, as one cue the chatbot script decodes.
+    if (!empty($reply->actions['screen'])) {
+      $text .= ' [screen:' . rtrim(strtr(base64_encode((string) json_encode($reply->actions['screen'])), '+/', '-_'), '=') . ']';
     }
     return new ChatOutput(new ChatMessage('assistant', $text), [], []);
   }
@@ -240,19 +265,30 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
     }
     $pictures = [];
     foreach (array_slice($sent, 0, $cameras) as $url) {
-      if (!is_string($url) || !preg_match('#^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$#', $url, $match)) {
-        continue;
-      }
-      $data = base64_decode($match[2], TRUE);
-      if ($data === FALSE || $data === '' || strlen($data) > self::MAX_IMAGE_BYTES) {
-        continue;
-      }
-      $info = @getimagesizefromstring($data);
-      if ($info && ($info['mime'] ?? '') === $match[1]) {
-        $pictures[] = ['mime' => $match[1], 'data' => $data];
+      $picture = is_string($url) ? $this->decode($url) : NULL;
+      if ($picture) {
+        $pictures[] = $picture;
       }
     }
     return $pictures;
+  }
+
+  /**
+   * Decodes a picture sent as a data URL: a JPEG, PNG or WebP of a sane size.
+   *
+   * @return array{mime: string, data: string}|null
+   *   The MIME type and the bytes, or NULL.
+   */
+  protected function decode(string $url): ?array {
+    if (!preg_match('#^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$#', $url, $match)) {
+      return NULL;
+    }
+    $data = base64_decode($match[2], TRUE);
+    if ($data === FALSE || $data === '' || strlen($data) > self::MAX_IMAGE_BYTES) {
+      return NULL;
+    }
+    $info = @getimagesizefromstring($data);
+    return $info && ($info['mime'] ?? '') === $match[1] ? ['mime' => $match[1], 'data' => $data] : NULL;
   }
 
 }

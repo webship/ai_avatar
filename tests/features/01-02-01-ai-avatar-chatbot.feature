@@ -16,13 +16,14 @@ Feature: The avatar is the face of the Drupal AI chatbot
     When I send "What is a fraction?" to the avatar chatbot
     Then the avatar chatbot should answer "Hello world! Input: What is a fraction?" within 30 seconds
 
-  Scenario: The avatar flies over the page and lands back in the chat
-    # The chat opens in 2D; flying is a move of the 3D avatar.
+  Scenario: The avatar is free on the page, and lands back in the chat
+    # The avatar comes out of the chat by itself once it is drawn.
     When I press "3D"
-     And I press "Fly"
-    Then the avatar should be flying over the page
+    Then the avatar should be flying over the page within 20 seconds
     When I press "Land"
     Then the avatar should be back in the chat within 10 seconds
+    When I press "Fly"
+    Then the avatar should be flying over the page
 
   Scenario: The avatar flies to a place of the page and points at it
     When I ask the avatar chatbot to show me the page title

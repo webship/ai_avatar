@@ -334,3 +334,35 @@
   margin: 0.4rem 0;
   font-size: 0.8125rem;
 }
+/* The avatar's screen beside the page: its board, a video, a page, a city. */
+.ai-avatar-screen {
+  position: fixed;
+  z-index: 499;
+  top: 72px;
+  right: 24px;
+  overflow: auto;
+  width: min(560px, calc(100vw - 48px));
+  max-height: calc(100vh - 96px);
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid #d5deea;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 50px rgb(31, 42, 68, 0.18);
+}
+.ai-avatar-screen__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  color: #1f2a44;
+}
+.ai-avatar-screen__close {
+  width: 2rem;
+  height: 2rem;
+  cursor: pointer;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f4f9;
+  font-size: 1.25rem;
+  line-height: 1;
+}

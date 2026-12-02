@@ -148,6 +148,23 @@ final class AiAvatarTest extends KernelTestBase {
     $this->assertStringContainsString('The person is on the page "Our family".', $brief);
     $this->assertStringContainsString('You can fly over the page and point at one of its places: Family, Tasks.', $brief);
     $this->assertStringNotContainsString('fly over the page', $prompt->build(new AvatarTurn($this->avatar, 'Hi')));
+
+    // The screen beside the avatar: only the abilities it has.
+    $brief = $prompt->build(new AvatarTurn($this->avatar, 'Hi'));
+    $this->assertStringNotContainsString('BOARD:', $brief);
+    $abilities = $this->avatar->getAbilities();
+    $abilities['board'] = TRUE;
+    $abilities['cities'] = TRUE;
+    $this->avatar->set('abilities', $abilities);
+    $brief = $prompt->build(new AvatarTurn($this->avatar, 'Hi'));
+    $this->assertStringContainsString('BOARD: <text>', $brief);
+    $this->assertStringNotContainsString('VIDEO:', $brief);
+    if (class_exists('Drupal\\avatar\\AvatarCities')) {
+      $this->assertStringContainsString('CITY: <name>', $brief);
+      $this->assertStringContainsString('Amman', $brief);
+    }
+    // Before the Avatar module knows these abilities, they are not saved.
+    $this->avatar->set('abilities', array_diff_key($this->avatar->getAbilities(), ['board' => TRUE, 'cities' => TRUE]));
     $this->avatar->setAbilities(['moves' => FALSE] + $this->avatar->getAbilities())->save();
     $brief = $prompt->build(new AvatarTurn($this->avatar, 'Hi', page: $page));
     $this->assertStringNotContainsString('fly over the page', $brief);

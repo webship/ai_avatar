@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\ai_avatar;
 
+use Drupal\avatar\AvatarCities;
 use Drupal\avatar\AvatarPeople;
 use Drupal\avatar\AvatarReply;
 use Drupal\avatar\AvatarTurn;
@@ -101,6 +102,28 @@ class AvatarPrompt {
       $parts[] = ($title !== '' ? sprintf('The person is on the page "%s". ', $title) : '')
         . 'You can fly over the page and point at one of its places: ' . implode(', ', $places)
         . '. To show one, end your answer with [fly:<the place, exactly as written>].';
+    }
+
+    // The screen beside the avatar (the Avatar module's board, videos,
+    // browser and cities), for the abilities it has.
+    $screen = [];
+    if (!empty($abilities['board'])) {
+      $screen[] = 'To write on the board beside you (steps, words, a sum), add a line "BOARD: <text>" for each line, after what you say.';
+    }
+    if (!empty($abilities['videos'])) {
+      $screen[] = 'To play a video beside you, add "VIDEO: <link>" with a YouTube or Vimeo link you are sure of, or a video file of this site.';
+    }
+    if (!empty($abilities['browser'])) {
+      $sites = trim((string) ($abilities['browser_sites'] ?? ''));
+      $screen[] = 'To show a page beside you, add "OPEN: <path>" with a page of this site, such as /events'
+        . ($sites !== '' ? ', or "OPEN: https://..." with a page of ' . implode(', ', preg_split('/[\s,]+/', $sites, -1, PREG_SPLIT_NO_EMPTY)) : '') . '.';
+    }
+    if (!empty($abilities['cities']) && class_exists(AvatarCities::class)) {
+      $names = array_map(fn ($city) => $city[0], AvatarCities::CITIES);
+      $screen[] = 'To fly to a city in 3D beside you, add "CITY: <name>" with one of: ' . implode(', ', $names) . '.';
+    }
+    if ($screen) {
+      $parts[] = 'You have a screen beside you. ' . implode(' ', $screen) . ' Use it only when it helps, and still say your sentence: the screen lines are shown, not spoken.';
     }
 
     $kinds = [];

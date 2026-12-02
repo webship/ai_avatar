@@ -13,6 +13,7 @@ use Drupal\Component\Serialization\Exception\InvalidDataTypeException;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Block\BlockPluginInterface;
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Asset\LibraryDiscoveryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Hook\Attribute\Hook;
@@ -45,6 +46,7 @@ final class AiAvatarHooks {
     private readonly ThemeManagerInterface $themeManager,
     private readonly ChatPanel $chatPanel,
     private readonly AvatarVoice $voice,
+    private readonly LibraryDiscoveryInterface $libraryDiscovery,
   ) {}
 
   /**
@@ -407,6 +409,13 @@ final class AiAvatarHooks {
       $avatar_build = $this->builder->build($avatar, ['height' => 240]);
       $attached = $avatar_build['#attached'];
       $attached['library'] = ['ai_avatar/chatbot'];
+      // The avatar's screen (board, videos, browser, cities) beside the chat,
+      // from the Avatar module, for an avatar with one of them.
+      $abilities = $avatar->getAbilities();
+      $screen = !empty($abilities['board']) || !empty($abilities['videos']) || !empty($abilities['browser']) || !empty($abilities['cities']);
+      if ($screen && $this->libraryDiscovery->getLibraryByName('avatar', 'board')) {
+        $attached['library'][] = 'avatar/board';
+      }
       // The import map goes to the page's head: see pageAttachments().
       unset($attached['import_maps'], $attached['html_head']);
       $build['#attached'] = array_merge_recursive($build['#attached'] ?? [], $attached);
