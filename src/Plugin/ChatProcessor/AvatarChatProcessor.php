@@ -14,6 +14,7 @@ use Drupal\avatar\Entity\AvatarInterface;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Flood\FloodInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
@@ -52,6 +53,11 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
   private const MAX_IMAGE_BYTES = 2_000_000;
 
   /**
+   * How many drawings one person may send in an hour.
+   */
+  public const DRAWING_FLOOD_LIMIT = 20;
+
+  /**
    * The entity type manager.
    */
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -72,6 +78,11 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
   protected LanguageManagerInterface $languageManager;
 
   /**
+   * The flood control, which paces the drawings.
+   */
+  protected FloodInterface $flood;
+
+  /**
    * The Avatar module's screen, or NULL before it has one.
    *
    * @var \Drupal\avatar\AvatarScreen|null
@@ -87,6 +98,7 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
     $instance->minds = $container->get('plugin.manager.avatar_mind');
     $instance->currentUser = $container->get('current_user');
     $instance->languageManager = $container->get('language_manager');
+    $instance->flood = $container->get('flood');
     // The Avatar module's screen (board, videos, browser, cities), when it
     // has one.
     $instance->screen = $container->has('avatar.screen') ? $container->get('avatar.screen') : NULL;
@@ -178,12 +190,9 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
     $contexts = $input->getRequestMetadataValue('contexts');
     $images = $this->pictures($avatar, is_array($contexts) ? ($contexts['avatar_images'] ?? []) : []);
     // What the person drew on the avatar's board goes like a picture.
-    $drawing = is_array($contexts) ? (string) ($contexts['avatar_drawing'] ?? '') : '';
-    if ($drawing !== '' && $avatar->getAbility('board')) {
-      $image = $this->decode($drawing);
-      if ($image) {
-        $images[] = $image;
-      }
+    $image = $this->drawing($avatar, is_array($contexts) ? ($contexts['avatar_drawing'] ?? '') : '');
+    if ($image) {
+      $images[] = $image;
     }
     $turn = new AvatarTurn(
       $avatar,
@@ -280,6 +289,30 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
       }
     }
     return $pictures;
+  }
+
+  /**
+   * Decodes the drawing that came with the message, when allowed.
+   *
+   * The avatar needs its board, and at most DRAWING_FLOOD_LIMIT drawings of
+   * one person go to the AI in an hour.
+   *
+   * @return array{mime: string, data: string}|null
+   *   The picture, or NULL.
+   */
+  protected function drawing(AvatarInterface $avatar, mixed $sent): ?array {
+    if (!is_string($sent) || $sent === '' || !$avatar->getAbility('board')) {
+      return NULL;
+    }
+    $identifier = 'uid:' . $this->currentUser->id();
+    if (!$this->flood->isAllowed('ai_avatar.drawing', self::DRAWING_FLOOD_LIMIT, 3600, $identifier)) {
+      return NULL;
+    }
+    $image = $this->decode($sent);
+    if ($image) {
+      $this->flood->register('ai_avatar.drawing', 3600, $identifier);
+    }
+    return $image;
   }
 
   /**

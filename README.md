@@ -91,6 +91,9 @@ The chatbot does not pass uploaded files to chat processors yet, so camera
 pictures go with the request's contexts; the avatar's import map is attached
 to the page, because the chatbot block is streamed after the page's head.
 
+A drawing on the avatar's board goes with the next message the same way, when
+the avatar has the board: at most 20 drawings an hour for each person.
+
 ## The avatar tools
 
 Function call plugins in the *Avatar* group, for the chat mind and for AI

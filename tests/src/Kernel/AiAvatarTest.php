@@ -239,6 +239,24 @@ final class AiAvatarTest extends KernelTestBase {
   }
 
   /**
+   * A drawing goes to the mind at a pace.
+   */
+  public function testDrawings(): void {
+    $this->avatar->setAbilities(['board' => TRUE])->save();
+    // A PNG of one pixel.
+    $png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    $processor = \Drupal::service('plugin.manager.ai.chat_processor')->createInstance('ai_avatar', ['avatar' => 'family']);
+    $drawing = new \ReflectionMethod($processor, 'drawing');
+
+    $this->assertNull($drawing->invoke($processor, $this->avatar, 'not a picture'));
+    for ($i = 0; $i < $processor::DRAWING_FLOOD_LIMIT; $i++) {
+      $this->assertSame('image/png', $drawing->invoke($processor, $this->avatar, $png)['mime'] ?? '');
+    }
+    // One more in the same hour is too many.
+    $this->assertNull($drawing->invoke($processor, $this->avatar, $png));
+  }
+
+  /**
    * The tools work for the avatar that is talking, and only then.
    */
   public function testTools(): void {
