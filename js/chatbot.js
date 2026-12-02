@@ -1688,6 +1688,17 @@
    *   DeepChat elements.
    */
   function attach(chats) {
+    // A page shown inside an avatar's browser does not start its own chat
+    // avatar: the avatar would appear inside its own screen.
+    if (window.self !== window.top) {
+      chats.forEach((chat) => {
+        const panel = chat.closest('.ai-chat-panel, [data-ai-avatar]');
+        if (panel) {
+          panel.hidden = true;
+        }
+      });
+      return;
+    }
     const avatars =
       (drupalSettings.avatar && drupalSettings.avatar.avatars) || {};
     chats.forEach((chat) => {
