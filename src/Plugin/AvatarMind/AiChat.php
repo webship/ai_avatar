@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\ai_avatar\Plugin\AvatarMind;
 
 use Drupal\ai\AiProviderPluginManager;
+use Drupal\ai\Exception\AiUnsafePromptException;
 use Drupal\ai\OperationType\Chat\ChatInput;
 use Drupal\ai\OperationType\Chat\ChatMessage;
 use Drupal\ai\OperationType\Chat\Tools\ToolsInput;
@@ -290,9 +291,17 @@ final class AiChat extends AvatarMindBase {
           $input->setMessages($messages);
         }
       }
+      catch (AiUnsafePromptException $e) {
+        // The site's moderation stopped the message: the avatar says no,
+        // kindly, instead of saying its mind is resting.
+        $this->logger->notice('Moderation stopped a message to the avatar @avatar.', [
+          '@avatar' => $turn->avatar->id(),
+        ]);
+        return new AvatarReply((string) $this->t('I cannot help with that. Shall we talk about something else?'), 'shrug');
+      }
       catch (\Throwable $e) {
-        // The provider is down, out of credit or refuses: the avatar still
-        // answers, from its own words.
+        // The provider is down or out of credit: the avatar still answers,
+        // from its own words.
         $this->logger->warning('The AI provider did not answer the avatar @avatar: @message', [
           '@avatar' => $turn->avatar->id(),
           '@message' => $e->getMessage(),
