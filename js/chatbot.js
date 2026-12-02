@@ -167,45 +167,89 @@
   }
 
   /**
-   * Reads the view a person chose last, "2d" or "3d", if any.
+   * Reads a choice a person made for one avatar, kept in their browser.
+   *
+   * Choices were once kept for all avatars at once: that old choice is read
+   * when the avatar has none of its own yet, and kept as its own.
+   *
+   * @param {string} name
+   *   The name of the choice, such as "aiAvatarFree".
+   * @param {string} id
+   *   The avatar.
    *
    * @return {string}
-   *   The view, or an empty string.
+   *   What they chose, or an empty string.
    */
-  /**
-   * Whether this person wants the avatar free on the page: "yes", "no" or "".
-   *
-   * @return {string}
-   *   What they last chose, or an empty string.
-   */
-  function storedFree() {
+  function stored(name, id) {
     try {
-      return window.localStorage.getItem('aiAvatarFree') || '';
+      const own = window.localStorage.getItem(`${name}:${id}`);
+      if (own !== null) {
+        return own;
+      }
+      const old = window.localStorage.getItem(name) || '';
+      if (old) {
+        window.localStorage.setItem(`${name}:${id}`, old);
+      }
+      return old;
     } catch (error) {
       return '';
     }
   }
 
   /**
-   * Remembers whether this person wants the avatar free on the page.
+   * Remembers a choice a person made for one avatar.
    *
-   * @param {boolean} free
-   *   TRUE when it flies over the page.
+   * @param {string} name
+   *   The name of the choice, such as "aiAvatarFree".
+   * @param {string} id
+   *   The avatar.
+   * @param {string} value
+   *   What they chose.
    */
-  function storeFree(free) {
+  function store(name, id, value) {
     try {
-      window.localStorage.setItem('aiAvatarFree', free ? 'yes' : 'no');
+      window.localStorage.setItem(`${name}:${id}`, value);
     } catch (error) {
       // The choice lasts this visit.
     }
   }
 
-  function storedView() {
-    try {
-      return window.localStorage.getItem('aiAvatarView') || '';
-    } catch (error) {
-      return '';
-    }
+  /**
+   * Whether this person wants the avatar free on the page: "yes", "no" or "".
+   *
+   * @param {string} id
+   *   The avatar.
+   *
+   * @return {string}
+   *   What they last chose, or an empty string.
+   */
+  function storedFree(id) {
+    return stored('aiAvatarFree', id);
+  }
+
+  /**
+   * Remembers whether this person wants the avatar free on the page.
+   *
+   * @param {string} id
+   *   The avatar.
+   * @param {boolean} free
+   *   TRUE when it flies over the page.
+   */
+  function storeFree(id, free) {
+    store('aiAvatarFree', id, free ? 'yes' : 'no');
+  }
+
+  /**
+   * Reads the view a person chose last, "2d" or "3d", if any.
+   *
+   * @param {string} id
+   *   The avatar.
+   *
+   * @return {string}
+   *   The view, or an empty string.
+   */
+  function storedView(id) {
+    return stored('aiAvatarView', id);
   }
 
   /**
@@ -311,9 +355,9 @@
    *   Plain text.
    */
   function plainText(html) {
-    const box = document.createElement('div');
-    box.innerHTML = html;
-    return (box.textContent || '').replace(/\s+/g, ' ').trim();
+    // A parsed document runs no scripts and loads no pictures.
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
   /**
@@ -383,7 +427,7 @@
           tools,
           Drupal.t('Fly'),
           () => {
-            storeFree(!this.flyer);
+            storeFree(this.settings.id, !this.flyer);
             return this.flyer ? this.land() : this.takeOff();
           },
           'fly',
@@ -535,7 +579,7 @@
     }
 
     async loadStage() {
-      const view = storedView() || this.settings.view || '2d';
+      const view = storedView(this.settings.id) || this.settings.view || '2d';
       if (canDraw() && this.settings.model) {
         this.viewButton = makeButton(
           this.block.querySelector('.ai-chat-panel__dock') ||
@@ -582,11 +626,7 @@
         await this.land();
       }
       const to = this.panel.classList.contains('ai-avatar--2d') ? '3d' : '2d';
-      try {
-        window.localStorage.setItem('aiAvatarView', to);
-      } catch (error) {
-        // The view is not remembered then.
-      }
+      store('aiAvatarView', this.settings.id, to);
       relabel(
         this.viewButton,
         to === '3d' ? Drupal.t('2D') : Drupal.t('3D'),
@@ -1681,7 +1721,7 @@
      * The avatar is free on the page by default: it is not caged in a box.
      */
     goFree() {
-      const wanted = storedFree();
+      const wanted = storedFree(this.settings.id);
       if (
         this.flyer ||
         !this.flyButton ||
@@ -2159,9 +2199,21 @@
   function keepOneGuide() {
     const panels = [...document.querySelectorAll('[data-ai-avatar-panel]')];
     panels
-      .filter((wrapper) => wrapper.querySelector('deep-chat'))
+      .filter((wrapper) => wrapper.querySelector('deep-chat') && !wrapper.inert)
       .slice(0, -1)
-      .forEach((wrapper) => wrapper.remove());
+      .forEach((wrapper) => {
+        const inner = wrapper.querySelector('[data-ai-avatar]');
+        const avatar = wrapper.aiAvatar || (inner && inner.aiAvatar);
+        if (!avatar) {
+          wrapper.remove();
+          return;
+        }
+        // Its cameras and voice stop, and a free avatar lands at home first,
+        // so nothing of it is left on the page.
+        wrapper.inert = true;
+        avatar.pause();
+        avatar.land().finally(() => wrapper.remove());
+      });
   }
 
   /**
