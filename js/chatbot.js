@@ -758,12 +758,16 @@
         const close = box.querySelector('.ai-avatar-screen__close');
         close.textContent = '×';
         close.setAttribute('aria-label', Drupal.t('Close the screen'));
-        close.addEventListener('click', () => {
-          this.screenBoard.closeVideo(true);
-          this.screenBoard.closePage(true);
-          this.screenBoard.closeCity(true);
-          box.hidden = true;
+        close.addEventListener('click', () => this.closeScreen());
+        // Escape closes it, from anywhere in it.
+        box.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            this.closeScreen();
+          }
         });
+        // Closed until openScreen() shows it.
+        box.hidden = true;
         document.body.append(box);
         this.screenBox = box;
         this.screenBoard = new Drupal.AvatarBoard(
@@ -775,7 +779,9 @@
           },
         );
       }
-      this.screenBox.hidden = false;
+      if (this.screenBox.hidden) {
+        this.openScreen();
+      }
       const board = this.screenBoard;
       if (Array.isArray(data.board) && data.board.length) {
         board.write(data.board);
@@ -788,6 +794,86 @@
       }
       if (data.city) {
         board.showCity(data.city);
+      }
+    }
+
+    /**
+     * Opens the avatar's screen, out of the avatar's way, with the focus on
+     * its close button.
+     */
+    openScreen() {
+      const box = this.screenBox;
+      const before = document.activeElement;
+      this.focusBefore =
+        before && before !== document.body && !box.contains(before)
+          ? before
+          : null;
+      // Above the free avatar, whatever layer it flies on.
+      const layer = this.flyer
+        ? parseInt(window.getComputedStyle(this.flyer).zIndex, 10) || 0
+        : 0;
+      box.style.zIndex = String(Math.max(520, layer + 1));
+      box.hidden = false;
+      this.moveAwayFrom(box);
+      box.querySelector('.ai-avatar-screen__close').focus();
+    }
+
+    /**
+     * Closes the avatar's screen, and gives the focus back.
+     *
+     * It goes to what had it before the screen opened, or to the message box.
+     */
+    closeScreen() {
+      const box = this.screenBox;
+      if (!box || box.hidden) {
+        return;
+      }
+      const hadFocus = box.contains(document.activeElement);
+      this.screenBoard.closeVideo(true);
+      this.screenBoard.closePage(true);
+      this.screenBoard.closeCity(true);
+      box.hidden = true;
+      if (!hadFocus) {
+        return;
+      }
+      const before = this.focusBefore;
+      this.focusBefore = null;
+      if (before && before.isConnected && before !== this.chat) {
+        before.focus();
+      } else if (typeof this.chat.focusInput === 'function') {
+        this.chat.focusInput();
+      } else {
+        this.chat.focus();
+      }
+    }
+
+    /**
+     * Moves the free avatar off a box that opened over the page.
+     *
+     * @param {HTMLElement} box
+     *   The box.
+     */
+    moveAwayFrom(box) {
+      if (!this.flyer) {
+        return;
+      }
+      const own = this.flyer.getBoundingClientRect();
+      const room = box.getBoundingClientRect();
+      if (
+        own.right <= room.left ||
+        own.left >= room.right ||
+        own.bottom <= room.top ||
+        own.top >= room.bottom
+      ) {
+        return;
+      }
+      // Beside the box when there is room, otherwise above or below it.
+      if (room.left - own.width - 16 >= 0) {
+        this.flyTo(room.left - own.width - 16, own.top);
+      } else if (room.top - own.height - 16 >= 0) {
+        this.flyTo(own.left, room.top - own.height - 16);
+      } else {
+        this.flyTo(own.left, room.bottom + 16);
       }
     }
 

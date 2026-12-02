@@ -353,10 +353,11 @@
   margin: 0.4rem 0;
   font-size: 0.8125rem;
 }
-/* The avatar's screen beside the page: its board, a video, a page, a city. */
+/* The avatar's screen beside the page: its board, a video, a page, a city.
+   It is above the free avatar, which moves away when it opens. */
 .ai-avatar-screen {
   position: fixed;
-  z-index: 499;
+  z-index: 520;
   top: 72px;
   right: 24px;
   overflow: auto;
@@ -384,4 +385,21 @@
   background: #f1f4f9;
   font-size: 1.25rem;
   line-height: 1;
+}
+.ai-avatar-screen__close:focus-visible {
+  outline: 3px solid var(--ai-avatar-accent, #0678be);
+  outline-offset: 2px;
+}
+/* On a narrow window, a sheet at the foot of the window. */
+@media (max-width: 767.98px) {
+  .ai-avatar-screen {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-height: 60vh;
+    border-radius: 16px 16px 0 0;
+  }
 }
