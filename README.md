@@ -81,6 +81,12 @@ marked with a `data-avatar-place` attribute); an answer that names one ends
 with `[fly:<place>]`, and the avatar flies there and points at it. People who
 ask for reduced motion see it move without the flight.
 
+Free on the page, it rests in a bottom corner, beside the chat and never on
+it, and it moves only when an answer sends it to a place or people drag it.
+It goes to the other corner when the keyboard focus reaches what it covers,
+and on a narrow window it rests as a small bubble. It is a button: Enter,
+Space or a tap lands it, and so does Escape.
+
 The chatbot does not pass uploaded files to chat processors yet, so camera
 pictures go with the request's contexts; the avatar's import map is attached
 to the page, because the chatbot block is streamed after the page's head.

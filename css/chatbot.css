@@ -140,10 +140,11 @@
   }
 }
 
-/* Flying over the page. */
+/* Flying over the page: above the chat panel, never on it (see
+   chatbot.js). */
 .ai-avatar-flyer {
   position: fixed;
-  z-index: 500;
+  z-index: 510;
   width: 220px;
   height: 270px;
   cursor: grab;
@@ -151,6 +152,24 @@
 }
 .ai-avatar-flyer:active {
   cursor: grabbing;
+}
+.ai-avatar-flyer:focus-visible {
+  border-radius: 1rem;
+  outline: 3px solid var(--ai-avatar-accent, #0678be);
+  outline-offset: 2px;
+}
+/* On a narrow window it rests as a small bubble. */
+.ai-avatar-flyer--small {
+  overflow: hidden;
+  width: 96px;
+  height: 96px;
+  border: 2px solid var(--ai-avatar-line, #d4d4d8);
+  border-radius: 50%;
+  background: var(--ai-avatar-surface, #fff);
+  box-shadow: 0 6px 18px rgb(31, 42, 68, 0.2);
+}
+.ai-avatar-flyer--small:focus-visible {
+  border-radius: 50%;
 }
 .ai-avatar-flyer .ai-avatar__canvas,
 .ai-avatar-flyer .ai-avatar__picture {

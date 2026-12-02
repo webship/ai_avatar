@@ -1619,28 +1619,37 @@
       const from = this.flying.getBoundingClientRect();
       const flyer = document.createElement('div');
       flyer.className = 'ai-avatar-flyer';
+      // A control people can reach and use with the keyboard: it lands.
+      flyer.setAttribute('role', 'button');
+      flyer.tabIndex = 0;
+      flyer.setAttribute(
+        'aria-label',
+        Drupal.t('@name — press to land in the chat', {
+          '@name': this.settings.label,
+        }),
+      );
       flyer.style.left = `${from.left}px`;
       flyer.style.top = `${Math.max(0, from.top)}px`;
+      // Above the chat panel, whatever layer the theme gives it.
+      flyer.style.zIndex = String(Math.max(510, this.chatLayer() + 1));
       document.body.append(flyer);
       flyer.append(this.flying);
       this.flyer = flyer;
+      this.fitSize();
       this.panel.classList.add('ai-avatar--away');
       relabel(this.flyButton, Drupal.t('Land'));
       this.flyButton.setAttribute('aria-pressed', 'true');
       this.drag();
+      this.watchPage();
       // It settles at the foot of the window, beside the page, not on it.
-      this.flyTo(
-        window.innerWidth - flyer.offsetWidth - 32,
-        window.innerHeight - flyer.offsetHeight - 24,
-      );
-      this.wander();
+      this.rest();
     }
 
     land() {
       if (!this.flyer) {
         return Promise.resolve();
       }
-      clearTimeout(this.wanderTimer);
+      const hadFocus = this.flyer.contains(document.activeElement);
       // Make room in the panel first, so there is a place to land.
       this.panel.classList.remove('ai-avatar--away');
       const home = this.panel
@@ -1655,7 +1664,187 @@
         this.panel.classList.remove('ai-avatar--away');
         relabel(this.flyButton, Drupal.t('Fly'));
         this.flyButton.setAttribute('aria-pressed', 'false');
+        // The focus was on the avatar: it goes to the button that lets it out.
+        if (hadFocus) {
+          this.flyButton.focus();
+        }
       });
+    }
+
+    /**
+     * The highest layer of the chat panel and the boxes around it.
+     *
+     * @return {number}
+     *   Its z-index, or 0.
+     */
+    chatLayer() {
+      let layer = 0;
+      for (let node = this.chat; node && node !== document.body; ) {
+        const z = parseInt(window.getComputedStyle(node).zIndex, 10);
+        if (!Number.isNaN(z)) {
+          layer = Math.max(layer, z);
+        }
+        node = node.parentElement || (node.getRootNode() || {}).host;
+      }
+      return layer;
+    }
+
+    /**
+     * The room the chat panel takes on the window.
+     *
+     * @return {DOMRect}
+     *   Its box.
+     */
+    chatBox() {
+      return (
+        this.chat.closest('.ai-chat-panel, .chat-container') || this.block
+      ).getBoundingClientRect();
+    }
+
+    /**
+     * A small bubble on a narrow window, the full avatar otherwise.
+     */
+    fitSize() {
+      if (this.flyer) {
+        this.flyer.classList.toggle(
+          'ai-avatar-flyer--small',
+          window.matchMedia('(max-width: 767.98px)').matches,
+        );
+      }
+    }
+
+    /**
+     * Moves a point of the avatar inside the window, and off the chat panel.
+     *
+     * It stays right of the panel when there is room, then left of it, then
+     * above or below it.
+     *
+     * @param {number} x
+     *   The left of the avatar, in pixels.
+     * @param {number} y
+     *   The top of the avatar, in pixels.
+     *
+     * @return {{x: number, y: number}}
+     *   Where it may be.
+     */
+    clear(x, y) {
+      const width = this.flyer.offsetWidth;
+      const height = this.flyer.offsetHeight;
+      const inside = (left, top) => ({
+        x: Math.max(0, Math.min(window.innerWidth - width, left)),
+        y: Math.max(0, Math.min(window.innerHeight - height, top)),
+      });
+      const spot = inside(x, y);
+      const chat = this.chatBox();
+      const covers = (left, top) =>
+        chat.width > 0 &&
+        left < chat.right &&
+        left + width > chat.left &&
+        top < chat.bottom &&
+        top + height > chat.top;
+      if (!covers(spot.x, spot.y)) {
+        return spot;
+      }
+      const choices = [
+        [chat.right + 8, spot.y],
+        [chat.left - width - 8, spot.y],
+        [spot.x, chat.top - height - 8],
+        [spot.x, chat.bottom + 8],
+      ];
+      const free = choices.find(
+        ([left, top]) =>
+          left >= 0 &&
+          top >= 0 &&
+          left + width <= window.innerWidth &&
+          top + height <= window.innerHeight,
+      );
+      return free ? { x: free[0], y: free[1] } : spot;
+    }
+
+    /**
+     * Settles the avatar in a bottom corner of the window, off the chat.
+     *
+     * @return {Promise}
+     *   Resolved when it is there.
+     */
+    rest() {
+      if (!this.flyer) {
+        return Promise.resolve();
+      }
+      this.resting = true;
+      const width = this.flyer.offsetWidth;
+      const height = this.flyer.offsetHeight;
+      const margin = width < 120 ? 16 : 32;
+      const x =
+        this.corner === 'left' ? margin : window.innerWidth - width - margin;
+      const spot = this.clear(x, window.innerHeight - height - 24);
+      return this.flyTo(spot.x, spot.y);
+    }
+
+    /**
+     * Keeps the free avatar out of the way while the page changes.
+     *
+     * On a new window size it stays inside the window; when the keyboard
+     * focus goes to something under it, it moves to the other bottom corner.
+     */
+    watchPage() {
+      if (this.watching) {
+        return;
+      }
+      this.watching = true;
+      const fit = () => {
+        if (!this.flyer) {
+          return;
+        }
+        this.fitSize();
+        if (this.resting) {
+          this.rest();
+          return;
+        }
+        const spot = this.clear(this.flyer.offsetLeft, this.flyer.offsetTop);
+        this.place(spot.x, spot.y);
+      };
+      window.addEventListener('resize', fit);
+      window.addEventListener('orientationchange', fit);
+      document.addEventListener('focusin', (event) => {
+        const { flyer } = this;
+        const { target } = event;
+        if (
+          !flyer ||
+          this.dragging ||
+          !(target instanceof Element) ||
+          target === document.body ||
+          target === document.documentElement ||
+          flyer.contains(target)
+        ) {
+          return;
+        }
+        const box = target.getBoundingClientRect();
+        const own = flyer.getBoundingClientRect();
+        if (
+          box.left < own.right &&
+          box.right > own.left &&
+          box.top < own.bottom &&
+          box.bottom > own.top
+        ) {
+          const left = own.left + own.width / 2 < window.innerWidth / 2;
+          this.corner = left ? 'right' : 'left';
+          this.rest();
+        }
+      });
+    }
+
+    /**
+     * Puts the avatar at a point of the window, at once.
+     *
+     * @param {number} x
+     *   The left of the avatar, in pixels.
+     * @param {number} y
+     *   The top of the avatar, in pixels.
+     */
+    place(x, y) {
+      this.flyer.style.left = `${x}px`;
+      this.flyer.style.top = `${y}px`;
     }
 
     /**
@@ -1686,16 +1875,24 @@
       const startTop = flyer.offsetTop;
       const distance = Math.hypot(left - startLeft, top - startTop);
       if (reducedMotion() || distance < 4) {
+        this.flight = (this.flight || 0) + 1;
         flyer.style.left = `${left}px`;
         flyer.style.top = `${top}px`;
         return Promise.resolve();
       }
       const duration = Math.min(2200, 500 + distance * 1.4);
       const glide = (on) => this.stage.flying && this.stage.flying(on);
+      // A new flight, or a drag, takes over from this one.
+      const flight = (this.flight || 0) + 1;
+      this.flight = flight;
       glide(true);
       return new Promise((resolve) => {
         const start = performance.now();
         const step = (now) => {
+          if (this.flight !== flight) {
+            resolve();
+            return;
+          }
           const k = Math.min(1, (now - start) / duration);
           const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
           // A gentle arc, as a flight would make.
@@ -1732,6 +1929,7 @@
       const width = this.flyer.offsetWidth;
       const height = this.flyer.offsetHeight;
       const top = box.top + box.height / 2 - height / 2;
+      this.resting = false;
       // Beside the place, on the side that leaves the chat uncovered.
       const chat = (
         this.chat.closest('.chat-container') || this.block
@@ -1748,50 +1946,77 @@
       this.stage.gesture('point');
       place.classList.add('ai-avatar-pointed');
       setTimeout(() => place.classList.remove('ai-avatar-pointed'), 2600);
-      this.wander();
-    }
-
-    wander() {
-      clearTimeout(this.wanderTimer);
-      if (reducedMotion() || !this.flyer) {
-        return;
-      }
-      this.wanderTimer = setTimeout(() => {
-        if (this.flyer && !this.dragging) {
-          const margin = 40;
-          const x =
-            margin +
-            Math.random() *
-              (window.innerWidth - this.flyer.offsetWidth - margin * 2);
-          const y =
-            80 +
-            Math.random() *
-              (window.innerHeight - this.flyer.offsetHeight - 120);
-          this.flyTo(x, y);
-        }
-        this.wander();
-      }, 18000);
     }
 
     drag() {
       const { flyer } = this;
+      // The picture is not dragged away as a file: the avatar is.
+      flyer.addEventListener('dragstart', (event) => event.preventDefault());
       flyer.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || this.dragging) {
+          return;
+        }
         this.dragging = true;
+        this.dragged = false;
+        // A flight on its way stops where it is.
+        this.flight = (this.flight || 0) + 1;
+        if (this.stage.flying) {
+          this.stage.flying(false);
+        }
         flyer.setPointerCapture(event.pointerId);
         const dx = event.clientX - flyer.offsetLeft;
         const dy = event.clientY - flyer.offsetTop;
+        const { clientX, clientY } = event;
         const move = (e) => {
-          flyer.style.left = `${e.clientX - dx}px`;
-          flyer.style.top = `${e.clientY - dy}px`;
+          if (Math.hypot(e.clientX - clientX, e.clientY - clientY) > 5) {
+            this.dragged = true;
+          }
+          // Never out of the window.
+          this.place(
+            Math.max(
+              0,
+              Math.min(window.innerWidth - flyer.offsetWidth, e.clientX - dx),
+            ),
+            Math.max(
+              0,
+              Math.min(window.innerHeight - flyer.offsetHeight, e.clientY - dy),
+            ),
+          );
         };
         const up = () => {
           this.dragging = false;
           flyer.removeEventListener('pointermove', move);
-          flyer.removeEventListener('pointerup', up);
-          this.wander();
+          ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((type) =>
+            flyer.removeEventListener(type, up),
+          );
+          if (this.dragged) {
+            // Where it was let go, unless that is over the chat.
+            this.resting = false;
+            const spot = this.clear(flyer.offsetLeft, flyer.offsetTop);
+            this.flyTo(spot.x, spot.y);
+          }
         };
         flyer.addEventListener('pointermove', move);
-        flyer.addEventListener('pointerup', up);
+        // A lost pointer ends the drag too, so it never sticks to it.
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((type) =>
+          flyer.addEventListener(type, up),
+        );
+      });
+      // A press that is not a drag lands it, like Enter and Space: as the
+      // Land button does, which remembers it.
+      flyer.addEventListener('click', () => {
+        if (!this.dragged) {
+          this.flyButton.click();
+        }
+        this.dragged = false;
+      });
+      flyer.addEventListener('keydown', (event) => {
+        if (['Enter', ' ', 'Escape'].includes(event.key)) {
+          // Not the page's own keys, such as holding Space to talk.
+          event.preventDefault();
+          event.stopPropagation();
+          this.flyButton.click();
+        }
       });
     }
 
