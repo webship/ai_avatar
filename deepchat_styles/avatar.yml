@@ -68,7 +68,9 @@ parameters:
       border: 1px solid var(--ai-avatar-line, #d4d4d8); border-radius: 12px; padding: 8px 10px;
       background-color: var(--ai-avatar-surface, #fff) !important;
     }
-    #input:focus-within { border-color: var(--ai-avatar-accent, #0678be); box-shadow: 0 0 0 3px var(--ai-avatar-accent-soft, rgb(6 120 190 / 18%)); }
+    /* Keyboard focus shows as a solid 2px ring, on the box and its buttons. */
+    #input:focus-within { border-color: var(--ai-avatar-accent, #0678be); outline: 2px solid var(--ai-avatar-accent, #0678be); outline-offset: 2px; }
+    .input-button:focus-visible { outline: 2px solid var(--ai-avatar-accent, #0678be) !important; outline-offset: 2px; }
     #text-input-container { flex: 1 1 100%; width: 100% !important; margin: 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; }
     #text-input { border: none !important; box-shadow: none !important; background: transparent !important; padding: 4px 2px !important; color: var(--ai-avatar-text, #222330) !important; }
     #text-input[textinputplaceholderstyle] { color: var(--ai-avatar-text-subtle, #545560) !important; }
@@ -134,5 +136,6 @@ parameters:
     .ai-chat-topics { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
     .ai-chat-topic { padding: 0.25rem 0.7rem; border-radius: 62rem; font-size: 0.8rem; }
     .ai-chat-starter:hover, .ai-chat-starter:focus-visible, .ai-chat-topic:hover, .ai-chat-topic:focus-visible {
-      outline: none; color: var(--ai-avatar-accent, #0678be); border-color: var(--ai-avatar-accent, #0678be);
+      color: var(--ai-avatar-accent, #0678be); border-color: var(--ai-avatar-accent, #0678be);
     }
+    .ai-chat-starter:focus-visible, .ai-chat-topic:focus-visible { outline: 2px solid var(--ai-avatar-accent, #0678be); outline-offset: 2px; }

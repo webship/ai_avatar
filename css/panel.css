@@ -157,8 +157,11 @@
 }
 .ai-chat-panel__dropdown button:hover,
 .ai-chat-panel__dropdown button:focus-visible {
-  outline: none;
   background: var(--ai-avatar-muted);
+}
+.ai-chat-panel__dropdown button:focus-visible {
+  outline: 2px solid var(--ai-avatar-accent);
+  outline-offset: -2px;
 }
 .ai-chat-panel__dropdown [aria-checked="true"] {
   color: var(--ai-avatar-accent);
@@ -225,7 +228,10 @@
 .ai-chat-panel__reply:focus-visible {
   color: var(--ai-avatar-accent);
   border-color: var(--ai-avatar-accent);
-  outline: none;
+}
+.ai-chat-panel__reply:focus-visible {
+  outline: 2px solid var(--ai-avatar-accent);
+  outline-offset: 2px;
 }
 .ai-chat-panel__dock {
   display: flex;
