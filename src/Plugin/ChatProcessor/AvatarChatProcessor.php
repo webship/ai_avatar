@@ -8,6 +8,7 @@ use Drupal\ai\Attribute\ChatProcessor;
 use Drupal\ai\Base\ChatProcessorBase;
 use Drupal\ai\OperationType\Chat\ChatMessage;
 use Drupal\ai\OperationType\Chat\ChatOutput;
+use Drupal\ai_avatar\ThreadedMindInterface;
 use Drupal\avatar\AvatarMindManager;
 use Drupal\avatar\AvatarTurn;
 use Drupal\avatar\Entity\AvatarInterface;
@@ -159,8 +160,44 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
    * {@inheritdoc}
    */
   public function getMessageHistory(): array {
-    // A new page starts a new conversation: nothing is kept between pages.
-    return [];
+    // A mind with a thread on the server (an AI Assistant) keeps the
+    // conversation between pages; the others start again on each page.
+    $avatar = $this->loadAvatar();
+    $mind = $avatar ? $this->threadedMind($avatar) : NULL;
+    return $mind ? $mind->history($avatar) : [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getThreadId(): ?string {
+    if ($this->threadId) {
+      return $this->threadId;
+    }
+    $avatar = $this->loadAvatar();
+    $mind = $avatar ? $this->threadedMind($avatar) : NULL;
+    return $mind ? $mind->threadId($avatar) : NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function resetThread($thread_id): string {
+    $avatar = $this->loadAvatar();
+    $mind = $avatar ? $this->threadedMind($avatar) : NULL;
+    return $mind ? $mind->resetThread($avatar, (string) $thread_id) : (string) $thread_id;
+  }
+
+  /**
+   * Returns the avatar's mind when it keeps a thread on the server.
+   */
+  protected function threadedMind(AvatarInterface $avatar): ?ThreadedMindInterface {
+    $mind = $this->minds->getMind($avatar);
+    if (!$mind instanceof ThreadedMindInterface) {
+      return NULL;
+    }
+    $mind->useThread($this->threadId);
+    return $mind;
   }
 
   /**
@@ -203,7 +240,11 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
       $this->languageManager->getCurrentLanguage()->getId(),
       $this->page(is_array($contexts) ? ($contexts['avatar_page'] ?? []) : []),
     );
-    $reply = $this->minds->getMind($avatar)->respond($turn);
+    $mind = $this->minds->getMind($avatar);
+    if ($mind instanceof ThreadedMindInterface) {
+      $mind->useThread($this->threadId);
+    }
+    $reply = $mind->respond($turn);
     if ($this->screen) {
       $reply = $this->screen->apply($avatar, $reply);
     }

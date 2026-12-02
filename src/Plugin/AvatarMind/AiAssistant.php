@@ -7,10 +7,12 @@ namespace Drupal\ai_avatar\Plugin\AvatarMind;
 use Drupal\ai_assistant_api\Data\UserMessage;
 use Drupal\ai_avatar\AvatarContext;
 use Drupal\ai_avatar\ReplyParser;
+use Drupal\ai_avatar\ThreadedMindInterface;
 use Drupal\avatar\Attribute\AvatarMind;
 use Drupal\avatar\AvatarMindBase;
 use Drupal\avatar\AvatarReply;
 use Drupal\avatar\AvatarTurn;
+use Drupal\avatar\Entity\AvatarInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -30,7 +32,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   label: new TranslatableMarkup('AI Assistant'),
   description: new TranslatableMarkup('Answers through an AI Assistant of the AI Assistant API, with its agent and tools; AI Agent Modes can steer it. It cannot see camera pictures.'),
 )]
-final class AiAssistant extends AvatarMindBase {
+final class AiAssistant extends AvatarMindBase implements ThreadedMindInterface {
 
   /**
    * The entity type manager.
@@ -51,6 +53,11 @@ final class AiAssistant extends AvatarMindBase {
    * The AI Assistant API runner, when that module is on.
    */
   protected ?object $runner = NULL;
+
+  /**
+   * The chatbot's thread, when the chat processor gave one.
+   */
+  protected ?string $thread = NULL;
 
   /**
    * {@inheritdoc}
@@ -138,22 +145,84 @@ final class AiAssistant extends AvatarMindBase {
       $runner = $this->runner;
       $runner->setAssistant($assistant);
       $runner->streamedOutput(FALSE);
-      // One conversation per avatar for this visitor; the runner keeps it.
-      $runner->setThreadsKey('ai_avatar_' . $turn->avatar->id());
+      // The chatbot's thread, or one conversation per avatar for this
+      // visitor; the runner keeps it.
+      $runner->setThreadsKey($this->thread ?? $this->defaultThread($turn->avatar));
       $runner->setUserMessage(new UserMessage($message));
       $output = $runner->process();
       $answer = $output->getNormalized();
       $text = is_object($answer) && method_exists($answer, 'getText') ? $answer->getText() : '';
+      $reply = $this->parser->parse((string) $text);
       // The runner keeps the person's message; the caller keeps the answer,
-      // so the assistant (and its agents) see the whole conversation.
-      if ($text !== '') {
-        $runner->setAssistantMessage($text);
+      // so the assistant (and its agents) see the whole conversation. The
+      // words are kept without the gesture, as people read them.
+      if ($reply->text !== '') {
+        $runner->setAssistantMessage($reply->text);
       }
     }
     finally {
       $this->context->clear();
     }
-    return $this->parser->parse((string) $text);
+    return $reply;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function useThread(?string $thread_id): void {
+    $this->thread = $thread_id !== NULL && $thread_id !== '' ? $thread_id : NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function threadId(AvatarInterface $avatar): ?string {
+    return $this->isReady() ? ($this->thread ?? $this->defaultThread($avatar)) : NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function history(AvatarInterface $avatar): array {
+    $assistant = $this->loadAssistant();
+    if ($this->runner === NULL || $assistant === NULL) {
+      return [];
+    }
+    $this->runner->setAssistant($assistant);
+    $this->runner->setThreadsKey($this->threadId($avatar));
+    $history = [];
+    foreach ($this->runner->getMessageHistory() as $message) {
+      $text = trim((string) ($message['message'] ?? ''));
+      if ($text !== '' && in_array($message['role'] ?? '', ['user', 'assistant'], TRUE)) {
+        $history[] = ['role' => $message['role'], 'message' => $text];
+      }
+    }
+    return $history;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function resetThread(AvatarInterface $avatar, string $thread_id): string {
+    $assistant = $this->loadAssistant();
+    if ($this->runner === NULL || $assistant === NULL) {
+      return $thread_id;
+    }
+    $this->runner->setAssistant($assistant);
+    try {
+      return (string) $this->runner->resetThread($thread_id);
+    }
+    catch (\Exception) {
+      // Nothing was kept in that thread yet: start a fresh one all the same.
+      return $this->defaultThread($avatar) . '_' . bin2hex(random_bytes(8));
+    }
+  }
+
+  /**
+   * The avatar's own thread for this visitor.
+   */
+  protected function defaultThread(AvatarInterface $avatar): string {
+    return 'ai_avatar_' . $avatar->id();
   }
 
   /**
