@@ -231,7 +231,7 @@ moderation where your provider offers it.
 
 ## Requirements
 
-- Avatar 1.0, Drupal AI 1.3 or later, and a chat provider for Drupal AI.
+- Avatar 1.0, Drupal AI 1.5 or later, and a chat provider for Drupal AI.
 - For the AI Assistant mind: the AI Assistant API (part of Drupal AI), and AI
   Agents for an assistant with an agent.
 
