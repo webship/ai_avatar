@@ -324,3 +324,13 @@
   border-radius: 50%;
   background: #fff;
 }
+.ai-avatar__show {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-inline-end: 0.6rem;
+}
+.ai-avatar__mine-note {
+  margin: 0.4rem 0;
+  font-size: 0.8125rem;
+}
