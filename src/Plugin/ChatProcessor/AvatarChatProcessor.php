@@ -42,6 +42,11 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
   use StringTranslationTrait;
 
   /**
+   * The site's own cues, which a mind's words may not carry.
+   */
+  private const CUES = '/\\[(?:screen|go|confirm|fly)\\s*:[^\\]]*\\]|\\[look\\]/i';
+
+  /**
    * The largest camera picture, in bytes, after decoding.
    */
   private const MAX_IMAGE_BYTES = 2_000_000;
@@ -195,8 +200,11 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
     }
 
     // The gesture and the wish to look travel as bracketed cues; the chatbot
-    // script of this module takes them out of what people read.
-    $text = ($reply->gesture !== '' ? '[' . $reply->gesture . '] ' : '') . $reply->text;
+    // script of this module takes them out of what people read. Only the site
+    // writes them: any cue already in the mind's words is dropped first, so a
+    // text the mind read cannot make the page open, play or go anywhere.
+    $words = trim((string) preg_replace(self::CUES, ' ', $reply->text));
+    $text = ($reply->gesture !== '' ? '[' . $reply->gesture . '] ' : '') . $words;
     if (!empty($reply->actions['fly'])) {
       $text .= ' [fly:' . $reply->actions['fly'] . ']';
     }
@@ -211,7 +219,8 @@ final class AvatarChatProcessor extends ChatProcessorBase implements ContainerFa
     }
     // What the screen shows, as one cue the chatbot script decodes.
     if (!empty($reply->actions['screen'])) {
-      $text .= ' [screen:' . rtrim(strtr(base64_encode((string) json_encode($reply->actions['screen'])), '+/', '-_'), '=') . ']';
+      $json = (string) json_encode($reply->actions['screen'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+      $text .= ' [screen:' . rtrim(strtr(base64_encode($json), '+/', '-_'), '=') . ']';
     }
     return new ChatOutput(new ChatMessage('assistant', $text), [], []);
   }

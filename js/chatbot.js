@@ -19,9 +19,9 @@
   const VOWELS = { a: 'aa', e: 'ee', i: 'ih', o: 'oh', u: 'ou', y: 'ih' };
   const CUE = /^(\s*(?:<p>)?\s*)\[([a-z]{2,16})\]\s*/i;
   const LOOK = /\s*\[look\]\s*/gi;
-  const FLY = /\s*\[fly:([^\]]{1,80})\]\s*/i;
+  const FLY = /\s*\[fly:([^\]]{1,80})\]\s*/gi;
   // What the avatar's screen shows: JSON, base64url-encoded by the site.
-  const SCREEN = /\s*\[screen:([A-Za-z0-9_-]{1,8000})\]\s*/;
+  const SCREEN = /\s*\[screen:([A-Za-z0-9_-]{1,16000})\]\s*/g;
 
   /**
    * Reads a screen cue.
@@ -41,8 +41,24 @@
       return null;
     }
   }
-  const CONFIRM = /\s*\[confirm:([a-f0-9]{32})\|([^\]]{1,300})\]\s*/i;
-  const GO = /\s*\[go:(\/[^\]\s]{0,200})\]\s*/i;
+  const CONFIRM = /\s*\[confirm:([a-f0-9]{32})\|([^\]]{1,300})\]\s*/gi;
+  const GO = /\s*\[go:(\/[^\]\s\\]{0,200})\]\s*/gi;
+
+  /**
+   * The last cue of a kind: the one the site adds after the avatar's words.
+   *
+   * @param {string} value
+   *   The answer.
+   * @param {RegExp} pattern
+   *   A global pattern for the cue.
+   *
+   * @return {Array|null}
+   *   The match, or null.
+   */
+  function lastCue(value, pattern) {
+    const all = [...value.matchAll(pattern)];
+    return all.length ? all[all.length - 1] : null;
+  }
 
   /**
    * Whether this browser can draw in 3D.
@@ -682,29 +698,29 @@
             [, , gesture] = cue;
             value = cue[1] + value.slice(cue[0].length);
           }
-          const screen = value.match(SCREEN);
+          const screen = lastCue(value, SCREEN);
           if (screen) {
             value = value.replace(SCREEN, ' ');
             this.showScreen(screenOf(screen[1]));
           }
-          const fly = value.match(FLY);
+          const fly = lastCue(value, FLY);
           if (fly) {
             value = value.replace(FLY, ' ');
             setTimeout(() => this.flyToPlace(fly[1]), 400);
           }
-          const confirm = value.match(CONFIRM);
+          const confirm = lastCue(value, CONFIRM);
           if (confirm) {
             value = value.replace(CONFIRM, ' ');
             this.showCard(confirm[1], confirm[2]);
           } else {
             this.hideCard();
           }
-          const go = value.match(GO);
+          const go = lastCue(value, GO);
           if (go) {
             value = value.replace(GO, ' ');
             this.goTo(go[1]);
           }
-          if (LOOK.test(value)) {
+          if (value.search(LOOK) !== -1) {
             value = value.replace(LOOK, ' ');
             this.askToLook();
           }
@@ -1310,11 +1326,24 @@
      *   A path on this site.
      */
     goTo(path) {
-      if (!path.startsWith('/') || path.startsWith('//')) {
+      let target;
+      try {
+        target = new URL(path, window.location.href);
+      } catch (error) {
+        return;
+      }
+      if (
+        !path.startsWith('/') ||
+        path.includes('\\') ||
+        target.origin !== window.location.origin
+      ) {
         return;
       }
       clearTimeout(this.leaving);
-      this.leaving = setTimeout(() => window.location.assign(path), 2500);
+      this.leaving = setTimeout(
+        () => window.location.assign(target.href),
+        2500,
+      );
     }
 
     /**
