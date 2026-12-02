@@ -144,6 +144,11 @@ final class AiAssistant extends AvatarMindBase {
       $output = $runner->process();
       $answer = $output->getNormalized();
       $text = is_object($answer) && method_exists($answer, 'getText') ? $answer->getText() : '';
+      // The runner keeps the person's message; the caller keeps the answer,
+      // so the assistant (and its agents) see the whole conversation.
+      if ($text !== '') {
+        $runner->setAssistantMessage($text);
+      }
     }
     finally {
       $this->context->clear();
