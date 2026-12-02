@@ -37,6 +37,11 @@ block of the AI Chatbot module, part of Drupal AI):
    goes back into the page). On a site with the Navigation sidebar it docks
    beside it. Set its width with `--ai-avatar-dock-width`.
 
+Drupal AI wires one DeepChat chat on a page. Where an avatar's chat is
+placed, take other DeepChat blocks off those pages, such as Drupal CMS's
+Assistant (the `ai_chatbot` block): with both, the avatar's chat does not
+start. The Avatar Space site templates do this for you.
+
 ## The chat panel
 
 In those two placements the chatbot is drawn as an assistant panel, an
@@ -74,8 +79,10 @@ DeepChat block offers it in its styling settings. Its colors are CSS custom
 properties (`--ai-avatar-accent`, `--ai-avatar-surface`, `--ai-avatar-text` and
 the others in `css/panel.css`) that a theme can set.
 
-When the avatar may move, **Fly** takes it out of the chat to fly over the
-page, where people can drag it, and **Land** brings it back. Each message
+When the avatar may move, it starts free on the page, where people can drag
+it, and **Land** brings it back into the chat; **Fly** takes it out again.
+Each person's choice is kept for that avatar. To start it in the chat, tick
+*Keep the avatar in the chat panel* on the avatar's page. Each message
 tells the mind the places of the page (menu links, headings, and elements
 marked with a `data-avatar-place` attribute); an answer that names one ends
 with `[fly:<place>]`, and the avatar flies there and points at it. People who
@@ -93,6 +100,20 @@ to the page, because the chatbot block is streamed after the page's head.
 
 A drawing on the avatar's board goes with the next message the same way, when
 the avatar has the board: at most 20 drawings an hour for each person.
+
+## The avatar's screen
+
+When the avatar has the *Board*, *Videos*, *Browser* or *Cities* ability of
+the Avatar module, the mind is told it may show things with lines in its
+answer (`BOARD:`, `VIDEO:`, `OPEN:`, `CITY:`), and a screen opens beside the
+chat: a board it writes on and people draw on, a video, a page, or a 3D city.
+Escape closes it, and on a phone it is a sheet at the bottom.
+
+Only the site writes the cues that open it: the site checks each line, and
+any cue in the AI's own words is dropped. A page of the site opens in a frame
+that keeps the person signed in, so the browser never opens pages that sign
+out, edit, delete or administer; pages of other sites are only those on the
+avatar's *Allowed sites*, in a sandbox of their own.
 
 ## The avatar tools
 
