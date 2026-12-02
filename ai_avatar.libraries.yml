@@ -27,3 +27,16 @@ panel:
     - core/drupal
     - core/drupalSettings
     - core/once
+
+assistant:
+  version: VERSION
+  js:
+    js/assistant.js: {}
+  css:
+    component:
+      css/assistant.css: {}
+  dependencies:
+    - core/drupal
+    - core/drupal.announce
+    - core/once
+    - ai_avatar/chatbot

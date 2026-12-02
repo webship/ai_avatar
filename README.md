@@ -37,6 +37,15 @@ block of the AI Chatbot module, part of Drupal AI):
    goes back into the page). On a site with the Navigation sidebar it docks
    beside it. Set its width with `--ai-avatar-dock-width`.
 
+4. Or keep Drupal AI's **Assistant**: choose the placement **Toolbar** (as
+   Drupal CMS's Assistant has it) with the **Avatar** chat processor. The
+   toolbar's bot icon opens and closes it, as any Assistant. The avatar's face
+   and name are in its header, its buttons under the conversation, and a
+   button in the header shows or hides the avatar; each browser remembers
+   how its person left it. While the Assistant is closed or the avatar is
+   hidden, the avatar rests: it leaves the page, does not speak, and its
+   cameras stop.
+
 Drupal AI wires one DeepChat chat on a page. Where an avatar's chat is
 placed, take other DeepChat blocks off those pages, such as Drupal CMS's
 Assistant (the `ai_chatbot` block): with both, the avatar's chat does not

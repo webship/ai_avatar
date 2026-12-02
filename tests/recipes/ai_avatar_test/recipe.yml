@@ -110,3 +110,45 @@ config:
               - 'No'
               - 'Tell me more'
             topics: ''
+    # The same chat as Drupal AI's Assistant on the content overview: the
+    # toolbar's bot icon opens it, and its header shows or hides the avatar.
+    block.block.avatar_assistant:
+      placeBlockInDefaultTheme:
+        id: avatar_assistant
+        plugin: ai_deepchat_block
+        region: {  }
+        default_region: content
+        weight: 101
+        settings:
+          id: ai_deepchat_block
+          label: Druplicon
+          label_display: '0'
+          provider: ai_chatbot
+          bot_name: Druplicon
+          bot_image: ''
+          use_username: 0
+          default_username: ''
+          use_avatar: 0
+          default_avatar: ''
+          first_message: 'Hello! I am the Druplicon.'
+          loading_message: ''
+          agent_delegation_message: ''
+          stream: 0
+          toggle_state: open
+          width: auto
+          height: 100%
+          placement: toolbar
+          show_copy_icon: true
+          collapse_minimal: false
+          style_file: 'module:ai_chatbot:toolbar.yml'
+          disable_csrf: false
+          chat_processor_plugin: ai_avatar
+          plugin_configuration:
+            avatar: druplicon
+          expansion_method: expand
+          load_strategy: eager
+        visibility:
+          request_path:
+            id: request_path
+            negate: false
+            pages: '/admin/content'

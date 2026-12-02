@@ -1352,7 +1352,8 @@
     }
 
     speak(text) {
-      if (!this.abilities.speaking || this.muted || !text) {
+      // A hidden avatar (the Assistant's "Hide the avatar") stays quiet too.
+      if (!this.abilities.speaking || this.muted || this.hidden || !text) {
         return;
       }
       // A Drupal AI voice (such as ElevenLabs), when the avatar has one and

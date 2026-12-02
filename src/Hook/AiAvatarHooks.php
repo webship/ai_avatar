@@ -17,6 +17,7 @@ use Drupal\Core\Asset\LibraryDiscoveryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\Core\Hook\Order\Order;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Theme\ThemeManagerInterface;
 use Drupal\Core\Url;
@@ -244,7 +245,32 @@ final class AiAvatarHooks {
     return [
       'ai_deepchat__left' => $panel,
       'ai_deepchat__sidebar' => $panel,
+      'ai_deepchat__toolbar__avatar' => ['base hook' => 'ai_deepchat', 'template' => 'ai-deepchat--toolbar--avatar'],
     ];
+  }
+
+  /**
+   * Implements hook_theme_suggestions_HOOK_alter() for ai_deepchat.
+   *
+   * An avatar's chat in the toolbar placement (the Assistant the toolbar's
+   * bot icon opens) gets the toolbar template with the avatar's header and
+   * dock. It runs after the AI Chatbot module's own suggestion, so it wins.
+   */
+  #[Hook('theme_suggestions_ai_deepchat_alter', order: Order::Last)]
+  public function themeSuggestionsDeepChatAlter(array &$suggestions, array $variables): void {
+    $settings = $variables['settings'] ?? [];
+    if (self::isAvatarAssistant($settings)) {
+      $suggestions[] = 'ai_deepchat__toolbar__avatar';
+    }
+  }
+
+  /**
+   * Whether a DeepChat block is an avatar's chat in the toolbar placement.
+   */
+  public static function isAvatarAssistant(array $settings): bool {
+    return ($settings['placement'] ?? '') === 'toolbar'
+      && ($settings['chat_processor_plugin'] ?? '') === 'ai_avatar'
+      && !empty($settings['plugin_configuration']['avatar']);
   }
 
   /**
@@ -254,10 +280,11 @@ final class AiAvatarHooks {
    * block's bot image).
    */
   #[Hook('preprocess_ai_deepchat')]
+  #[Hook('preprocess_ai_deepchat__toolbar__avatar')]
   public function preprocessDeepChat(array &$variables): void {
     $settings = $variables['settings'] ?? [];
     $placement = (string) ($settings['placement'] ?? '');
-    if (!in_array($placement, self::PANEL_PLACEMENTS, TRUE)) {
+    if (!in_array($placement, self::PANEL_PLACEMENTS, TRUE) && !self::isAvatarAssistant($settings)) {
       return;
     }
     $variables['ai_avatar_title'] = (string) (($settings['bot_name'] ?? '') ?: ($settings['label'] ?? ''));
@@ -459,6 +486,11 @@ final class AiAvatarHooks {
         ])->toString();
       }
       $build['#attributes']['class'][] = 'ai-avatar-chatbot';
+      // In the toolbar placement: show or hide the avatar, and rest it while
+      // the Assistant is closed.
+      if (self::isAvatarAssistant($configuration)) {
+        $build['#attached']['library'][] = 'ai_avatar/assistant';
+      }
       $cache = $cache->merge(CacheableMetadata::createFromRenderArray($avatar_build));
     }
     $cache->applyTo($build);

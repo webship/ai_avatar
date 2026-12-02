@@ -1,0 +1,84 @@
+/**
+ * @file
+ * The avatar in Drupal AI's Assistant (the toolbar placement).
+ */
+
+/* The avatar's face and name in the header. */
+.ai-avatar-assistant__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.ai-avatar-assistant__title span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ai-avatar-assistant__face {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--ai-avatar-surface, #eef2f7);
+}
+
+/* With the avatar's face, the AI mark of the header steps aside. */
+.ai-avatar-assistant__title:has(.ai-avatar-assistant__face)::before {
+  display: none;
+}
+
+/* The show/hide button: a slash across the person while it is hidden. It
+   draws its own icon, not the header buttons' masked one. */
+.ai-avatar-assistant__toggle::before {
+  display: none;
+}
+.ai-avatar-assistant__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+.ai-avatar-assistant__toggle[aria-pressed="true"] .ai-avatar-assistant__slash {
+  display: none;
+}
+.ai-avatar-assistant__toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* The Assistant is a column: the avatar on top, the conversation below. */
+.ai-avatar-assistant {
+  display: flex;
+  flex-direction: column;
+}
+.ai-avatar-assistant > .ai-avatar {
+  flex: 0 0 auto;
+  max-height: 30vh;
+}
+.ai-avatar-assistant > deep-chat {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.ai-avatar-assistant__dock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+.ai-avatar-assistant__dock[hidden] {
+  display: none;
+}
+
+/* Hidden by the person: the avatar and its buttons go. */
+[data-avatar-hidden] .ai-avatar-assistant > .ai-avatar,
+[data-avatar-hidden] .ai-avatar-assistant__dock {
+  display: none;
+}
+
+/* Closed or hidden: the avatar is not on the page either. */
+body[data-ai-avatar-resting] .ai-avatar-flyer {
+  display: none;
+}
