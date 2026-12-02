@@ -92,6 +92,13 @@ final class AiAvatarHooks {
       '#default_value' => $avatar->getThirdPartySetting('ai_avatar', 'view', '2d') === '3d' ? '3d' : '2d',
       '#weight' => 4,
     ];
+    $form['ai_avatar_boxed'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Keep the avatar in the chat panel'),
+      '#description' => $this->t('By default the avatar is free on the page: it comes out of the panel, moves about and can be dragged anywhere. Each person may land it with its Land button; their browser remembers the choice.'),
+      '#default_value' => (bool) $avatar->getThirdPartySetting('ai_avatar', 'boxed', FALSE),
+      '#weight' => 4,
+    ];
     $actions = (array) $avatar->getThirdPartySetting('ai_avatar', 'actions', []);
     $form['ai_avatar_actions'] = [
       '#type' => 'details',
@@ -151,6 +158,12 @@ final class AiAvatarHooks {
    * Entity builder: saves the Drupal AI voice as third-party settings.
    */
   public static function speechEntityBuilder(string $entity_type, AvatarInterface $avatar, array &$form, FormStateInterface $form_state): void {
+    if ($form_state->getValue('ai_avatar_boxed')) {
+      $avatar->setThirdPartySetting('ai_avatar', 'boxed', TRUE);
+    }
+    else {
+      $avatar->unsetThirdPartySetting('ai_avatar', 'boxed');
+    }
     if ($form_state->getValue('ai_avatar_view') === '3d') {
       $avatar->setThirdPartySetting('ai_avatar', 'view', '3d');
     }
@@ -400,6 +413,8 @@ final class AiAvatarHooks {
       $build['#attributes']['data-ai-avatar'] = $avatar->id();
       // The view the chat opens with: the picture (2D), or the 3D avatar.
       $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['view'] = $avatar->getThirdPartySetting('ai_avatar', 'view', '2d') === '3d' ? '3d' : '2d';
+      // Free on the page unless the site keeps it in the panel.
+      $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['free'] = !$avatar->getThirdPartySetting('ai_avatar', 'boxed', FALSE);
       // A Drupal AI voice: where the chat gets the audio of what it says.
       if ($this->voice->settings($avatar)) {
         $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['aiVoice'] = Url::fromRoute('ai_avatar.speech', ['avatar' => $avatar->id()])->toString();

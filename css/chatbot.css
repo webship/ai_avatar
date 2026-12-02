@@ -144,20 +144,23 @@
 .ai-avatar-flyer {
   position: fixed;
   z-index: 500;
-  width: 180px;
-  height: 220px;
+  width: 220px;
+  height: 270px;
   cursor: grab;
   touch-action: none;
 }
 .ai-avatar-flyer:active {
   cursor: grabbing;
 }
-.ai-avatar-flyer .ai-avatar__canvas {
+.ai-avatar-flyer .ai-avatar__canvas,
+.ai-avatar-flyer .ai-avatar__picture {
   width: 100%;
   height: 100%;
+  object-fit: contain;
 }
+/* Free on the page: no empty box is left in the panel. */
 .ai-avatar--away .ai-avatar__stage {
-  visibility: hidden;
+  display: none;
 }
 .ai-avatar-pointed {
   transition: outline-color 0.3s;

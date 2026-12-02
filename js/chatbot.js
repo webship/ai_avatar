@@ -135,6 +135,34 @@
    * @return {string}
    *   The view, or an empty string.
    */
+  /**
+   * Whether this person wants the avatar free on the page: "yes", "no" or "".
+   *
+   * @return {string}
+   *   What they last chose, or an empty string.
+   */
+  function storedFree() {
+    try {
+      return window.localStorage.getItem('aiAvatarFree') || '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  /**
+   * Remembers whether this person wants the avatar free on the page.
+   *
+   * @param {boolean} free
+   *   TRUE when it flies over the page.
+   */
+  function storeFree(free) {
+    try {
+      window.localStorage.setItem('aiAvatarFree', free ? 'yes' : 'no');
+    } catch (error) {
+      // The choice lasts this visit.
+    }
+  }
+
   function storedView() {
     try {
       return window.localStorage.getItem('aiAvatarView') || '';
@@ -317,10 +345,13 @@
         this.flyButton = makeButton(
           tools,
           Drupal.t('Fly'),
-          () => (this.flyer ? this.land() : this.takeOff()),
+          () => {
+            storeFree(!this.flyer);
+            return this.flyer ? this.land() : this.takeOff();
+          },
           'fly',
         );
-        // It flies once the stage is drawn in 3D.
+        // It flies once the avatar is drawn.
         this.flyButton.hidden = true;
       }
       if (
@@ -498,15 +529,21 @@
       this.picture.hidden = false;
       this.stage = flatStage(this.picture);
       if (this.flyButton) {
-        this.flyButton.hidden = true;
+        this.flyButton.hidden = false;
       }
       this.stage.gesture('appear');
+      this.goFree();
     }
 
     /**
      * Switches between the 2D and the 3D view, and remembers it.
      */
     async switchView() {
+      // Change the view at home, then let it out again.
+      const wasFree = Boolean(this.flyer);
+      if (wasFree) {
+        await this.land();
+      }
       const to = this.panel.classList.contains('ai-avatar--2d') ? '3d' : '2d';
       try {
         window.localStorage.setItem('aiAvatarView', to);
@@ -531,6 +568,9 @@
         this.stage = this.stage3d;
         if (this.flyButton) {
           this.flyButton.hidden = false;
+        }
+        if (wasFree) {
+          this.takeOff();
         }
         return;
       }
@@ -560,6 +600,7 @@
           this.flyButton.hidden = false;
         }
         this.stage.gesture('appear');
+        this.goFree();
       } catch (error) {
         // eslint-disable-next-line no-console
         console.warn('AI Avatar: the 3D stage could not load.', error);
@@ -1326,37 +1367,67 @@
 
     // Flying over the page.
 
+    /**
+     * Lets the avatar out of the panel, unless the site or the person keeps it.
+     *
+     * The avatar is free on the page by default: it is not caged in a box.
+     */
+    goFree() {
+      const wanted = storedFree();
+      if (
+        this.flyer ||
+        !this.flyButton ||
+        !this.settings.free ||
+        wanted === 'no' ||
+        (reducedMotion() && wanted !== 'yes')
+      ) {
+        return;
+      }
+      setTimeout(() => this.takeOff(), 600);
+    }
+
     takeOff() {
       if (this.flyer || !this.stage || !this.flyButton) {
         return;
       }
-      const from = this.canvas.getBoundingClientRect();
+      // The 3D avatar, or its picture in the 2D view.
+      this.flying = this.panel.classList.contains('ai-avatar--2d')
+        ? this.picture
+        : this.canvas;
+      const from = this.flying.getBoundingClientRect();
       const flyer = document.createElement('div');
       flyer.className = 'ai-avatar-flyer';
       flyer.style.left = `${from.left}px`;
-      flyer.style.top = `${from.top}px`;
+      flyer.style.top = `${Math.max(0, from.top)}px`;
       document.body.append(flyer);
-      flyer.append(this.canvas);
+      flyer.append(this.flying);
       this.flyer = flyer;
       this.panel.classList.add('ai-avatar--away');
       relabel(this.flyButton, Drupal.t('Land'));
       this.flyButton.setAttribute('aria-pressed', 'true');
       this.drag();
-      const x = Math.min(window.innerWidth - 220, from.right + 40);
-      this.flyTo(x, Math.max(80, from.top - 20));
+      // It settles at the foot of the window, beside the page, not on it.
+      this.flyTo(
+        window.innerWidth - flyer.offsetWidth - 32,
+        window.innerHeight - flyer.offsetHeight - 24,
+      );
       this.wander();
     }
 
     land() {
       if (!this.flyer) {
-        return;
+        return Promise.resolve();
       }
       clearTimeout(this.wanderTimer);
+      // Make room in the panel first, so there is a place to land.
+      this.panel.classList.remove('ai-avatar--away');
       const home = this.panel
         .querySelector('.ai-avatar__stage')
         .getBoundingClientRect();
-      this.flyTo(home.left, home.top).then(() => {
-        this.panel.querySelector('.ai-avatar__stage').append(this.canvas);
+      return this.flyTo(home.left, home.top).then(() => {
+        const stage = this.panel.querySelector('.ai-avatar__stage');
+        stage.prepend(this.canvas);
+        stage.append(this.picture);
         this.flyer.remove();
         this.flyer = null;
         this.panel.classList.remove('ai-avatar--away');
@@ -1398,7 +1469,8 @@
         return Promise.resolve();
       }
       const duration = Math.min(2200, 500 + distance * 1.4);
-      this.stage.flying(true);
+      const glide = (on) => this.stage.flying && this.stage.flying(on);
+      glide(true);
       return new Promise((resolve) => {
         const start = performance.now();
         const step = (now) => {
@@ -1411,7 +1483,7 @@
           if (k < 1) {
             requestAnimationFrame(step);
           } else {
-            this.stage.flying(false);
+            glide(false);
             resolve();
           }
         };
