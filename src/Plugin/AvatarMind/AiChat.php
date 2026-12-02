@@ -151,11 +151,11 @@ final class AiChat extends AvatarMindBase {
     $form['provider_model'] = [
       '#type' => 'select',
       '#title' => $this->t('Chat model'),
-      '#options' => $this->providers->getSimpleProviderModelOptions('chat'),
-      '#empty_option' => $this->t('The default chat model of Drupal AI'),
+      '#options' => $this->providers->getSimpleProviderModelOptions('chat', FALSE),
+      '#empty_option' => $this->t('The default models of Drupal AI'),
       '#empty_value' => '',
       '#default_value' => $this->configuration['provider_model'],
-      '#description' => $this->t('Camera pictures need a model that can read images. What people say, the people the avatar knows and what it remembers go to this provider: choose one you trust, or one that runs on your own server.'),
+      '#description' => $this->t('With the default models, Drupal AI picks for each message: its default model for "Chat with image vision" when camera pictures or a drawing come with it, for "Chat with tools" when the avatar has tools, and for "Chat" otherwise. A model you choose here answers every message: camera pictures need one that can read images. What people say, the people the avatar knows and what it remembers go to this provider: choose one you trust, or one that runs on your own server.'),
     ];
     $form['audience'] = [
       '#type' => 'radios',
@@ -246,10 +246,22 @@ final class AiChat extends AvatarMindBase {
       $model = $this->providers->getModelNameFromSimpleOption($this->configuration['provider_model']);
     }
     else {
-      $default = $this->providers->getDefaultProviderForOperationType('chat');
-      if (!empty($default['provider_id'])) {
-        $provider = $this->providers->createInstance($default['provider_id']);
-        $model = (string) ($default['model_id'] ?? '');
+      // Drupal AI's default model for what this message needs: one that sees
+      // pictures, one that calls tools, or the chat model.
+      $needs = [];
+      if ($turn->images) {
+        $needs[] = 'chat_with_image_vision';
+      }
+      if ($this->configuration['tools'] && $this->tools($turn->avatar)) {
+        $needs[] = 'chat_with_tools';
+      }
+      foreach ([...$needs, 'chat'] as $operation_type) {
+        $default = $this->providers->getDefaultProviderForOperationType($operation_type);
+        if (!empty($default['provider_id']) && !empty($default['model_id'])) {
+          $provider = $this->providers->createInstance($default['provider_id']);
+          $model = (string) $default['model_id'];
+          break;
+        }
       }
     }
     if (!$provider || $model === '') {
