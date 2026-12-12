@@ -251,3 +251,7 @@ Then choose the mind on the avatar's page at
 - Acceptance tests: webship-js with `@webship-js/drupal-core-steps` and
   `@webship-js/drupal-cms-steps` (`tests/features`), run in CI on a fresh
   Drupal CMS with the Echo provider as the chat model.
+
+## Sponsor
+
+This project is free and open source. If it helps your team, please [sponsor Webship](https://webship.co/sponsor). Sponsorship keeps the Webship projects working with every new Drupal release.

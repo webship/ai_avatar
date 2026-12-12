@@ -8,6 +8,12 @@
         "issues": "https://www.drupal.org/project/issues/ai_avatar",
         "source": "https://git.drupalcode.org/project/ai_avatar"
     },
+    "funding": [
+        {
+            "type": "other",
+            "url": "https://webship.co/sponsor"
+        }
+    ],
     "require": {
         "drupal/core": "^11.2 || ^12",
         "drupal/avatar": "^1.0",
