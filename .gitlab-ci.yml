@@ -152,6 +152,10 @@ phpunit (next major):
     - php $_BUILD_DIR/vendor/bin/dr cache:rebuild
     # `dr install` builds a SQLite site: Apache must own its database file.
     - chown -R www-data:www-data $_BUILD_DIR/web/sites
+    # The first requests of a fresh site build its caches and can outlast the browser's 30 s:
+    # warm the site up before the suite.
+    - curl -sS -o /dev/null --max-time 300 http://localhost/
+    - curl -sS -o /dev/null --max-time 300 http://localhost/user/login
   script:
     - cd "$CI_PROJECT_DIR"
     - yarn test
