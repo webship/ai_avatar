@@ -27,13 +27,10 @@ variables:
   SKIP_TEST_ONLY_CHANGES: 1
   _CSPELL_IGNORE_PATHS: 'yarn.lock'
 
-# Twig 3.30.0 compiles core's drupal_escape filter into a call that fails on
-# every render; keep the CI build below it until a fixed release is out. Core's
-# own Yarn must not read this project's .yarnrc.yml.
+# Core's own Yarn must not read this project's .yarnrc.yml.
 .composer-base:
   before_script:
     - composer config repositories.avatar vcs https://git.drupalcode.org/project/avatar.git
-    - composer require --dev --no-update "twig/twig:<3.30"
   variables:
     YARN_RC_FILENAME: .yarnrc.core.yml
     YARN_NODE_LINKER: node-modules
@@ -86,7 +83,6 @@ phpunit (next major):
     THREE_VERSION: "0.185.1"
     THREE_VRM_VERSION: "3.5.5"
     INSTALL_PROFILE: "drupal_cms_installer"
-    DRUSH_BIN: "$_BUILD_DIR/vendor/bin/drush"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: on_success
@@ -123,7 +119,7 @@ phpunit (next major):
     # where a git repository cannot be read.
     - git clone --depth 1 -b 1.0.x https://git.drupalcode.org/project/avatar.git /tmp/avatar
     - composer config repositories.avatar '{"type":"path","url":"/tmp/avatar","options":{"symlink":false}}'
-    - composer require "drupal/ai_avatar:*@dev" "drupal/avatar:*@dev" drush/drush "twig/twig:<3.30" --with-all-dependencies --no-interaction --no-progress
+    - composer require "drupal/ai_avatar:*@dev" "drupal/avatar:*@dev" drush/drush --with-all-dependencies --no-interaction --no-progress
     # The avatar's 3D libraries from the site itself, in /libraries: the
     # suite blocks requests to other hosts (CDNs too) to keep runs hermetic.
     - mkdir -p web/libraries/three web/libraries/three-vrm
@@ -138,21 +134,33 @@ phpunit (next major):
     # The accounts get random passwords, kept in this job's environment only.
     - export DRUPAL_ADMIN_USER=webmaster AVATAR_TALKER_USER=avatar_talker DRUPAL_AUTHENTICATED_USER=authenticated_user
     - export DRUPAL_ADMIN_PASS=$(openssl rand -hex 12) AVATAR_TALKER_PASS=$(openssl rand -hex 12) DRUPAL_AUTHENTICATED_PASS=$(openssl rand -hex 12)
-    - $DRUSH_BIN --root=$_BUILD_DIR/web site:install $INSTALL_PROFILE --db-url=$SIMPLETEST_DB --account-name=webmaster --account-pass="$DRUPAL_ADMIN_PASS" --account-mail=webmaster@example.test --site-name="Avatar" -y | grep -v "/user/reset/"
+    # Drush 15 gives its commands to Drupal's `dr`; take it whatever Drush the build resolved.
+    - composer --working-dir=$_BUILD_DIR require --dev --update-with-all-dependencies --no-interaction --no-progress "drush/drush:^15@RC"
+    # `dr install` prints the password of the first account: keep it out of the log.
+    - set -o pipefail && php $_BUILD_DIR/vendor/bin/dr install $INSTALL_PROFILE --site-name="Avatar" --password="$DRUPAL_ADMIN_PASS" -n | grep -v "/user/reset/"
     # The Drupal CMS installer names the first account itself: make it the
     # webmaster of the suite, with the password from this job's environment.
-    - $DRUSH_BIN --root=$_BUILD_DIR/web php:eval '$u = \Drupal\user\Entity\User::load(1); $u->setUsername("webmaster"); $u->setEmail("webmaster@example.test"); $u->setPassword(getenv("DRUPAL_ADMIN_PASS")); $u->activate(); $u->save();'
+    - php $_BUILD_DIR/vendor/bin/dr php:eval '$u = \Drupal\user\Entity\User::load(1); $u->setUsername("webmaster"); $u->setEmail("webmaster@example.test"); $u->setPassword(getenv("DRUPAL_ADMIN_PASS")); $u->activate(); $u->save();'
     # The Echo test provider lives in Drupal AI's test modules.
     - chmod u+w $_BUILD_DIR/web/sites/default/settings.php
     - echo "\$settings['extension_discovery_scan_tests'] = TRUE;" >> $_BUILD_DIR/web/sites/default/settings.php
-    - $DRUSH_BIN --root=$_BUILD_DIR/web recipe "$CI_PROJECT_DIR/tests/recipes/ai_avatar_test" -y
-    - $DRUSH_BIN --root=$_BUILD_DIR/web user:create avatar_talker --mail=avatar_talker@example.test --password="$AVATAR_TALKER_PASS"
-    - $DRUSH_BIN --root=$_BUILD_DIR/web user:role:add avatar_talker avatar_talker
-    - $DRUSH_BIN --root=$_BUILD_DIR/web user:create authenticated_user --mail=authenticated_user@example.test --password="$DRUPAL_AUTHENTICATED_PASS"
-    - $DRUSH_BIN --root=$_BUILD_DIR/web cache:rebuild
+    - php $_BUILD_DIR/vendor/bin/dr cache:rebuild
+    - php $_BUILD_DIR/vendor/bin/dr recipe:apply "$CI_PROJECT_DIR/tests/recipes/ai_avatar_test" -n
+    - php $_BUILD_DIR/vendor/bin/dr user:create avatar_talker --mail=avatar_talker@example.test --password="$AVATAR_TALKER_PASS"
+    - php $_BUILD_DIR/vendor/bin/dr user:role:add avatar_talker avatar_talker
+    - php $_BUILD_DIR/vendor/bin/dr user:create authenticated_user --mail=authenticated_user@example.test --password="$DRUPAL_AUTHENTICATED_PASS"
+    - php $_BUILD_DIR/vendor/bin/dr cache:rebuild
+    # `dr install` builds a SQLite site: Apache must own its database file.
+    - chown -R www-data:www-data $_BUILD_DIR/web/sites
   script:
     - cd "$CI_PROJECT_DIR"
     - yarn test
 
 'functional-testing (Drupal CMS)':
   extends: .functional-testing
+
+# Up to Drupal 11.4 the CI templates kept deprecations from failing a test; from
+# 11.5 they fail it. Keep the earlier behaviour.
+phpunit:
+  variables:
+    _PHPUNIT_EXTRA: "--suppress-deprecations"
