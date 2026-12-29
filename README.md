@@ -88,14 +88,17 @@ DeepChat block offers it in its styling settings. Its colors are CSS custom
 properties (`--ai-avatar-accent`, `--ai-avatar-surface`, `--ai-avatar-text` and
 the others in `css/panel.css`) that a theme can set.
 
-When the avatar may move, it starts free on the page, where people can drag
-it, and **Land** brings it back into the chat; **Fly** takes it out again.
-Each person's choice is kept for that avatar. To start it in the chat, tick
-*Keep the avatar in the chat panel* on the avatar's page. Each message
-tells the mind the places of the page (menu links, headings, and elements
-marked with a `data-avatar-place` attribute); an answer that names one ends
-with `[fly:<place>]`, and the avatar flies there and points at it. People who
-ask for reduced motion see it move without the flight.
+The avatar stays docked in the chat by default, out of the way of the page.
+When it may move, **Fly** lets it out over the page, where people can drag it,
+and **Land** brings it back into the chat. Each person's choice is kept for
+that avatar. To start it free, tick *Start the avatar free on the page* on the
+avatar's page. It waves once in a browser session, not on every page. Each
+message tells the mind the places of the page (menu links, headings, and
+elements marked with a `data-avatar-place` attribute); an answer that names
+one ends with `[fly:<place>]`, and the avatar flies there, points at it, and
+goes back to its place once it has said what it explains (after a few seconds
+when it does not speak). People who ask for reduced motion see it move
+without the flight, and without the wave.
 
 Free on the page, it rests in a bottom corner, beside the chat and never on
 it, and it moves only when an answer sends it to a place or people drag it.

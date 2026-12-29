@@ -46,16 +46,40 @@ Then(/^the avatar chatbot should answer "([^"]*)"(?: within (\d+) seconds?)?$/, 
   }, text, { timeout: seconds(wait, 30) });
 });
 
+// Free over the page: the 3D avatar, or its picture in the 2D view.
 Then(/^the avatar should be flying over the page(?: within (\d+) seconds?)?$/, async function (wait) {
   await this.page.waitForFunction(() => {
     const flyer = document.querySelector('.ai-avatar-flyer');
-    return Boolean(flyer && flyer.querySelector('canvas'));
+    return Boolean(flyer && flyer.querySelector('canvas, .ai-avatar__picture'));
   }, null, { timeout: seconds(wait, 10) });
 });
 
 Then(/^the avatar should be back in the chat(?: within (\d+) seconds?)?$/, async function (wait) {
   await this.page.waitForFunction(() => !document.querySelector('.ai-avatar-flyer')
     && Boolean(document.querySelector('[data-ai-avatar] .ai-avatar__stage canvas')), null, { timeout: seconds(wait, 10) });
+});
+
+// The avatar decided where it starts (data-free) and stays in the chat.
+Then(/^the avatar should start docked in the chat$/, async function () {
+  await this.page.waitForFunction(() => {
+    const panel = document.querySelector('[data-ai-avatar] .ai-avatar');
+    return Boolean(panel && panel.dataset.free === 'false' && !document.querySelector('.ai-avatar-flyer'));
+  }, null, { timeout: 20000 });
+});
+
+// The wave of the first page of a visit: marked in the session storage.
+Then(/^the avatar should have greeted in this visit$/, async function () {
+  await this.page.waitForFunction(() => {
+    const block = document.querySelector('[data-ai-avatar]');
+    return Boolean(block && window.sessionStorage.getItem(`avatar.greeted.${block.dataset.aiAvatar}`));
+  }, null, { timeout: 20000 });
+});
+
+Then(/^the avatar should (wave|not wave) when the page opens$/, async function (what) {
+  await this.page.waitForFunction((expected) => {
+    const panel = document.querySelector('[data-ai-avatar] .ai-avatar');
+    return Boolean(panel && panel.dataset.waved === expected);
+  }, String(what === 'wave'), { timeout: 20000 });
 });
 
 // The answer carries the wish to fly: the Echo test provider repeats it.

@@ -11,9 +11,11 @@
  * script takes them out of what people read, makes the gesture and speaks the
  * words. A camera turns on only when the person presses its button, after the
  * browser asks them; a badge shows while it is on, a picture goes with a
- * message only when they press "Look", and nothing is recorded. "Fly" takes
- * the avatar out of the chat to fly over the page, where it can be dragged;
- * when an answer names a place of the page, it flies there and points at it.
+ * message only when they press "Look", and nothing is recorded. The avatar
+ * stays docked in the chat by default; "Fly" takes it out to fly over the
+ * page, where it can be dragged, and the choice is remembered. When an answer
+ * names a place of the page, it flies there, points at it, and goes back to
+ * its place once it has explained.
  */
 ((Drupal, drupalSettings) => {
   const VOWELS = { a: 'aa', e: 'ee', i: 'ih', o: 'oh', u: 'ou', y: 'ih' };
@@ -284,6 +286,35 @@
   function reducedMotion() {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
+
+  /**
+   * Whether an avatar greets now: once in a browser session, not on every page.
+   *
+   * The Avatar module's stage keeps the same mark, so the avatar greets once
+   * whichever view shows it.
+   *
+   * @param {string} id
+   *   The avatar.
+   *
+   * @return {boolean}
+   *   TRUE the first time in this browser session.
+   */
+  function firstGreeting(id) {
+    const name = `avatar.greeted.${id}`;
+    try {
+      if (window.sessionStorage.getItem(name)) {
+        return false;
+      }
+      window.sessionStorage.setItem(name, '1');
+      return true;
+    } catch (error) {
+      // A browser that keeps nothing for the session: the avatar stays calm.
+      return false;
+    }
+  }
+
+  // How long the avatar stays by a place it explained when it does not speak.
+  const EXPLAIN_MS = 8000;
 
   /**
    * Returns the places of the page the avatar can fly to.
@@ -612,8 +643,24 @@
       if (this.flyButton) {
         this.flyButton.hidden = false;
       }
-      this.stage.gesture('appear');
+      this.greet();
       this.goFree();
+    }
+
+    /**
+     * Waves once in a browser session, not on every page.
+     */
+    greet() {
+      if (this.greeted) {
+        return;
+      }
+      this.greeted = true;
+      const first = !reducedMotion() && firstGreeting(this.settings.id);
+      this.panel.dataset.waved = String(first);
+      if (first) {
+        this.stage.gesture('appear');
+        this.stage.gesture('wave');
+      }
     }
 
     /**
@@ -677,7 +724,7 @@
         if (this.flyButton) {
           this.flyButton.hidden = false;
         }
-        this.stage.gesture('appear');
+        this.greet();
         this.goFree();
       } catch (error) {
         // eslint-disable-next-line no-console
@@ -1508,6 +1555,7 @@
             this.stage.talking(false);
           }
           URL.revokeObjectURL(url);
+          this.quiet();
         };
         audio.addEventListener('ended', done);
         audio.addEventListener('error', done);
@@ -1601,7 +1649,12 @@
             ),
           );
       };
-      const done = () => this.stage && this.stage.talking(false);
+      const done = () => {
+        if (this.stage) {
+          this.stage.talking(false);
+        }
+        this.quiet();
+      };
       utterance.onend = done;
       utterance.onerror = done;
       window.speechSynthesis.cancel();
@@ -1616,6 +1669,7 @@
         this.audio.pause();
         this.audio = null;
         this.speakingAi = false;
+        this.quiet();
       }
       if (this.stage) {
         this.stage.talking(false);
@@ -1717,19 +1771,31 @@
     // Flying over the page.
 
     /**
-     * Lets the avatar out of the panel, unless the site or the person keeps it.
+     * Whether the person wants the avatar free on the page.
      *
-     * The avatar is free on the page by default: it is not caged in a box.
+     * It stays docked in the chat by default: it goes free when the person
+     * pressed "Fly" (remembered), or when the site starts it free and the
+     * person has not landed it.
+     *
+     * @return {boolean}
+     *   TRUE to fly over the page.
+     */
+    wantsFree() {
+      const wanted = storedFree(this.settings.id);
+      if (wanted) {
+        return wanted === 'yes';
+      }
+      return Boolean(this.settings.free) && !reducedMotion();
+    }
+
+    /**
+     * Lets the avatar out of the panel when the person wants it free.
      */
     goFree() {
-      const wanted = storedFree(this.settings.id);
-      if (
-        this.flyer ||
-        !this.flyButton ||
-        !this.settings.free ||
-        wanted === 'no' ||
-        (reducedMotion() && wanted !== 'yes')
-      ) {
+      const free = this.wantsFree();
+      // Where it starts, for themes and tests: "true" free, "false" docked.
+      this.panel.dataset.free = String(free);
+      if (this.flyer || !this.flyButton || !free) {
         return;
       }
       setTimeout(() => this.takeOff(), 600);
@@ -2042,6 +2108,10 @@
       if (!place || !this.stage || !this.flyButton) {
         return;
       }
+      // A new explanation, or a drag, takes over from this one.
+      const explanation = (this.explanation || 0) + 1;
+      this.explanation = explanation;
+      const started = performance.now();
       if (!this.flyer) {
         this.takeOff();
       }
@@ -2073,6 +2143,59 @@
       this.stage.gesture('point');
       place.classList.add('ai-avatar-pointed');
       setTimeout(() => place.classList.remove('ai-avatar-pointed'), 2600);
+      await this.explained(started);
+      if (this.explanation !== explanation || !this.flyer) {
+        return;
+      }
+      this.explanation = 0;
+      // Back to its place: its corner when it is free, the chat otherwise.
+      if (this.wantsFree()) {
+        this.rest();
+      } else {
+        this.land();
+      }
+    }
+
+    /**
+     * Resolves once the avatar has said what it explains.
+     *
+     * While it speaks, it waits for the end of the words, then a moment more;
+     * when it does not speak (muted, or no voice), it waits a few seconds.
+     *
+     * @param {number} started
+     *   When the explanation started (performance.now()).
+     *
+     * @return {Promise}
+     *   Resolved when it may go back.
+     */
+    explained(started) {
+      return new Promise((resolve) => {
+        const speaking = () => {
+          const browser = window.speechSynthesis
+            ? window.speechSynthesis.speaking
+            : false;
+          return Boolean(this.speakingAi || browser);
+        };
+        if (!speaking()) {
+          // Its words may have ended while it flew there.
+          setTimeout(resolve, this.quietAt > started ? 1500 : EXPLAIN_MS);
+          return;
+        }
+        this.whenQuiet = () => {
+          this.whenQuiet = null;
+          setTimeout(resolve, 1500);
+        };
+      });
+    }
+
+    /**
+     * The avatar has finished speaking.
+     */
+    quiet() {
+      this.quietAt = performance.now();
+      if (this.whenQuiet) {
+        this.whenQuiet();
+      }
     }
 
     drag() {
@@ -2085,8 +2208,9 @@
         }
         this.dragging = true;
         this.dragged = false;
-        // A flight on its way stops where it is.
+        // A flight on its way stops where it is, and so does an explanation.
         this.flight = (this.flight || 0) + 1;
+        this.explanation = 0;
         if (this.stage.flying) {
           this.stage.flying(false);
         }

@@ -80,9 +80,12 @@ avatar.avatar.*.third_party.ai_avatar:
     view:
       type: string
       label: 'The view the chat opens with: 2d or 3d'
+    free:
+      type: boolean
+      label: 'Start the avatar free on the page'
     boxed:
       type: boolean
-      label: 'Keep the avatar in the chat panel'
+      label: 'Keep the avatar in the chat panel (no longer used: the avatar is docked by default)'
     speech:
       type: mapping
       label: 'Drupal AI voice'

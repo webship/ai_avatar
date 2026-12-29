@@ -116,11 +116,11 @@ final class AiAvatarHooks {
       '#default_value' => $avatar->getThirdPartySetting('ai_avatar', 'view', '2d') === '3d' ? '3d' : '2d',
       '#weight' => 4,
     ];
-    $form['ai_avatar_boxed'] = [
+    $form['ai_avatar_free'] = [
       '#type' => 'checkbox',
-      '#title' => $this->t('Keep the avatar in the chat panel'),
-      '#description' => $this->t('By default the avatar is free on the page: it comes out of the panel, moves about and can be dragged anywhere. Each person may land it with its Land button; their browser remembers the choice.'),
-      '#default_value' => (bool) $avatar->getThirdPartySetting('ai_avatar', 'boxed', FALSE),
+      '#title' => $this->t('Start the avatar free on the page'),
+      '#description' => $this->t('By default the avatar stays docked in the chat panel, out of the way of the page. Each person may let it fly over the page with its Fly button, and land it again; the choice is remembered. Ticked, it starts free until the person lands it. People who ask for reduced motion keep it docked.'),
+      '#default_value' => (bool) $avatar->getThirdPartySetting('ai_avatar', 'free', FALSE),
       '#weight' => 4,
     ];
     $actions = (array) $avatar->getThirdPartySetting('ai_avatar', 'actions', []);
@@ -182,11 +182,14 @@ final class AiAvatarHooks {
    * Entity builder: saves the Drupal AI voice as third-party settings.
    */
   public static function speechEntityBuilder(string $entity_type, AvatarInterface $avatar, array &$form, FormStateInterface $form_state): void {
-    if ($form_state->getValue('ai_avatar_boxed')) {
-      $avatar->setThirdPartySetting('ai_avatar', 'boxed', TRUE);
+    // The avatar is docked by default now: the old "keep it in the chat
+    // panel" setting goes with the next save.
+    $avatar->unsetThirdPartySetting('ai_avatar', 'boxed');
+    if ($form_state->getValue('ai_avatar_free')) {
+      $avatar->setThirdPartySetting('ai_avatar', 'free', TRUE);
     }
     else {
-      $avatar->unsetThirdPartySetting('ai_avatar', 'boxed');
+      $avatar->unsetThirdPartySetting('ai_avatar', 'free');
     }
     if ($form_state->getValue('ai_avatar_view') === '3d') {
       $avatar->setThirdPartySetting('ai_avatar', 'view', '3d');
@@ -470,8 +473,8 @@ final class AiAvatarHooks {
       $build['#attributes']['data-ai-avatar'] = $avatar->id();
       // The view the chat opens with: the picture (2D), or the 3D avatar.
       $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['view'] = $avatar->getThirdPartySetting('ai_avatar', 'view', '2d') === '3d' ? '3d' : '2d';
-      // Free on the page unless the site keeps it in the panel.
-      $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['free'] = !$avatar->getThirdPartySetting('ai_avatar', 'boxed', FALSE);
+      // Docked in the chat unless the site starts it free on the page.
+      $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['free'] = (bool) $avatar->getThirdPartySetting('ai_avatar', 'free', FALSE);
       // A Drupal AI voice: where the chat gets the audio of what it says.
       if ($this->voice->settings($avatar)) {
         $build['#attached']['drupalSettings']['avatar']['avatars'][$avatar->id()]['aiVoice'] = Url::fromRoute('ai_avatar.speech', ['avatar' => $avatar->id()])->toString();
