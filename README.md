@@ -84,7 +84,16 @@ avatar's chat or an AI Assistant's alike:
   ```
 
 - The avatar's buttons (Mute, Fly, Camera, Look) as round buttons under the
-  conversation, and three dots on the send button while the answer is coming.
+  conversation, a volume control beside Mute, and three dots on the send
+  button while the answer is coming.
+
+The avatar speaks only once the person has used the page (a click, a key or
+their voice), as browsers ask of sound on a page: before that, and for its
+greeting, it writes and does not speak. What it says is always written: in the
+chat, or, while the panel is hidden behind its button, in a caption line by
+the button (a polite live region, so screen readers read it too). The volume
+control is a slider named for the avatar's voice, kept in the browser, and
+works with the arrow keys.
 
 The **Avatar** style (`deepchat_styles/avatar.yml`) draws the conversation
 itself: the person's messages on the accent, the answers on a quiet surface,

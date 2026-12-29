@@ -9,7 +9,10 @@
  * processor of this module. Its answers start with the avatar's gesture in
  * brackets ("[nod]") and may end with "[look]" or "[fly:<place>]"; this
  * script takes them out of what people read, makes the gesture and speaks the
- * words. A camera turns on only when the person presses its button, after the
+ * words, once the person has used the page (a click, a key or their voice):
+ * before that it speaks nothing, and the greeting is text. What it says is
+ * always written too: in the chat, or in a caption line while the chat is
+ * hidden. A camera turns on only when the person presses its button, after the
  * browser asks them; a badge shows while it is on, a picture goes with a
  * message only when they press "Look", and nothing is recorded. The avatar
  * stays docked in the chat by default; "Fly" takes it out to fly over the
@@ -325,6 +328,24 @@
   // How long the avatar stays by a place it explained when it does not speak.
   const EXPLAIN_MS = 8000;
 
+  // Whether the person has used the page: a click, a key or their voice. The
+  // avatar speaks nothing before, as browsers ask of sound on a page.
+  // Only what happens on this page counts: a click on the page before does
+  // not carry over.
+  let interacted = false;
+  ['pointerdown', 'keydown'].forEach((type) =>
+    document.addEventListener(
+      type,
+      () => {
+        interacted = true;
+      },
+      { capture: true, once: true, passive: true },
+    ),
+  );
+
+  // How long a caption stays after the words end.
+  const CAPTION_MS = 4000;
+
   /**
    * Returns the places of the page the avatar can fly to.
    *
@@ -461,6 +482,7 @@
           },
           'speaker',
         );
+        this.setUpVolume();
       }
       if (this.abilities.moves) {
         this.flyButton = makeButton(
@@ -503,10 +525,110 @@
       }
       this.setUpEar(tools);
       this.setUpLook(tools);
+      this.setUpCaption();
       if (dock && dock.children.length) {
         dock.hidden = false;
       }
       this.chat.parentNode.insertBefore(panel, this.chat);
+    }
+
+    /**
+     * The volume of the voice, beside Mute: kept in the browser.
+     */
+    setUpVolume() {
+      const saved = parseFloat(stored('aiAvatarVolume', this.settings.id));
+      this.volume = Number.isFinite(saved)
+        ? Math.min(1, Math.max(0, saved))
+        : 1;
+      const box = document.createElement('span');
+      box.className = 'ai-avatar__volume';
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = '0';
+      slider.max = '100';
+      slider.step = '10';
+      slider.value = String(Math.round(this.volume * 100));
+      slider.className = 'ai-avatar__volume-range';
+      slider.setAttribute(
+        'aria-label',
+        Drupal.t("Volume of @name's voice", { '@name': this.settings.label }),
+      );
+      const show = () => {
+        slider.setAttribute(
+          'aria-valuetext',
+          Drupal.t('@percent percent', { '@percent': slider.value }),
+        );
+      };
+      show();
+      slider.addEventListener('input', () => {
+        this.volume = parseInt(slider.value, 10) / 100;
+        show();
+        store('aiAvatarVolume', this.settings.id, String(this.volume));
+        if (this.gain) {
+          this.gain.gain.value = this.volume;
+        } else if (this.audio) {
+          this.audio.volume = this.volume;
+        }
+      });
+      box.append(slider);
+      this.muteButton.after(box);
+      this.volumeSlider = slider;
+    }
+
+    /**
+     * The caption line: what the avatar says, while its chat is hidden.
+     */
+    setUpCaption() {
+      const caption = document.createElement('p');
+      caption.className = 'ai-avatar-caption';
+      caption.setAttribute('role', 'status');
+      caption.setAttribute('aria-live', 'polite');
+      caption.hidden = true;
+      document.body.append(caption);
+      this.caption = caption;
+      // The panel shows itself again (it tells the page with a resize): the
+      // words are in the chat now.
+      window.addEventListener('resize', () => {
+        if (!caption.hidden && this.chat.checkVisibility()) {
+          this.hideCaption();
+        }
+      });
+    }
+
+    /**
+     * Writes what the avatar says in the caption line, when its chat is not
+     * on the screen (the panel is hidden behind its button).
+     *
+     * @param {string} text
+     *   What it says.
+     */
+    showCaption(text) {
+      if (!this.caption) {
+        return;
+      }
+      clearTimeout(this.captionTimer);
+      const chatShown = this.chat.checkVisibility();
+      if (chatShown || !text) {
+        this.caption.hidden = true;
+        return;
+      }
+      this.caption.textContent = text;
+      this.caption.hidden = false;
+      this.captionShown = true;
+      // A short line stays long enough to be read, a long one longer.
+      this.captionTimer = setTimeout(
+        () => this.hideCaption(),
+        CAPTION_MS + text.length * 60,
+      );
+    }
+
+    /**
+     * Takes the caption line away, once the words have been read.
+     */
+    hideCaption() {
+      if (this.caption) {
+        this.caption.hidden = true;
+      }
     }
 
     /**
@@ -542,6 +664,7 @@
             (window.speechSynthesis && window.speechSynthesis.speaking),
           ),
         onPhrase: (text) => {
+          interacted = true;
           if (typeof this.chat.submitUserMessage === 'function') {
             this.chat.submitUserMessage({ text });
           }
@@ -1408,8 +1531,18 @@
     }
 
     speak(text) {
-      // A hidden avatar (the Assistant's "Hide the avatar") stays quiet too.
-      if (!this.abilities.speaking || this.muted || this.hidden || !text) {
+      // What it says is written too, when its chat is not on the screen.
+      this.showCaption(text);
+      // A hidden avatar (the Assistant's "Hide the avatar") stays quiet too,
+      // and so does every avatar until the person has used the page.
+      if (
+        !this.abilities.speaking ||
+        this.muted ||
+        this.hidden ||
+        !text ||
+        !interacted ||
+        this.volume === 0
+      ) {
         return;
       }
       // A Drupal AI voice (such as ElevenLabs), when the avatar has one and
@@ -1556,6 +1689,7 @@
         }
         const url = URL.createObjectURL(await response.blob());
         const audio = new Audio(url);
+        audio.volume = this.volume === undefined ? 1 : this.volume;
         this.audio = audio;
         this.speakingAi = true;
         const done = () => {
@@ -1599,8 +1733,13 @@
         const source = this.audioContext.createMediaElementSource(audio);
         const analyser = this.audioContext.createAnalyser();
         analyser.fftSize = 512;
+        // The volume the person set, after the mouth has heard the words.
+        this.gain = this.gain || this.audioContext.createGain();
+        this.gain.gain.value = this.volume === undefined ? 1 : this.volume;
         source.connect(analyser);
-        analyser.connect(this.audioContext.destination);
+        analyser.connect(this.gain);
+        this.gain.connect(this.audioContext.destination);
+        audio.volume = 1;
         const samples = new Uint8Array(analyser.fftSize);
         const shapes = ['aa', 'oh', 'ee', 'ou', 'ih'];
         let shape = 0;
@@ -1637,6 +1776,7 @@
       utterance.lang = voice.langcode || 'en';
       utterance.rate = voice.rate || 1;
       utterance.pitch = voice.pitch === undefined ? 1 : voice.pitch;
+      utterance.volume = this.volume === undefined ? 1 : this.volume;
       const chosen = this.pickVoice();
       if (chosen) {
         utterance.voice = chosen;

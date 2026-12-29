@@ -403,3 +403,39 @@
     border-radius: 16px 16px 0 0;
   }
 }
+
+/* The volume of the voice, beside Mute. */
+.ai-avatar__volume {
+  display: inline-flex;
+  align-items: center;
+}
+.ai-avatar__volume-range {
+  width: 6rem;
+  accent-color: var(--ai-avatar-accent, #0678be);
+}
+.ai-avatar__volume-range:focus-visible {
+  outline: 3px solid var(--ai-avatar-accent, #0678be);
+  outline-offset: 2px;
+}
+
+/* What the avatar says, written while its chat is hidden behind its button. */
+.ai-avatar-caption {
+  position: fixed;
+  z-index: 500;
+  bottom: 1.5rem;
+  box-sizing: border-box;
+  max-width: min(28rem, calc(100vw - 7rem));
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  color: var(--ai-avatar-text, #222330);
+  border: 1px solid var(--ai-avatar-line, #d4d4d8);
+  border-radius: 0.75rem;
+  background: var(--ai-avatar-surface, #fff);
+  box-shadow: 0 8px 24px rgb(20, 45, 82, 0.18);
+  font-size: 1rem;
+  line-height: 1.4;
+  inset-inline-start: calc(var(--drupal-displace-offset-left, 0px) + 5.5rem);
+}
+.ai-avatar-caption[hidden] {
+  display: none;
+}

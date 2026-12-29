@@ -182,6 +182,50 @@ Then(/^the chat panel's button should show the avatar's face$/, async function (
   }, null, { timeout: 10000 });
 });
 
+// What the browser speaks is recorded, before the page loads: the browser's
+// voice is replaced by one that only notes the words.
+const RECORD_SPEECH = () => {
+  window.__avatarSpoken = [];
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.speak = (utterance) => {
+    window.__avatarSpoken.push(utterance.text);
+    setTimeout(() => {
+      if (utterance.onstart) utterance.onstart();
+      if (utterance.onend) utterance.onend();
+    }, 10);
+  };
+};
+
+Given(/^the browser records what the avatar speaks$/, async function () {
+  await this.page.addInitScript(RECORD_SPEECH);
+});
+
+// A message sent by the page itself, not by the person: no click, no key.
+When(/^I send "([^"]*)" to the avatar chatbot without using the page$/, async function (message) {
+  await this.page.evaluate((text) => {
+    document.querySelector('[data-ai-avatar] deep-chat').submitUserMessage({ text });
+  }, message);
+});
+
+Then(/^the avatar should have spoken nothing$/, async function () {
+  const spoken = await this.page.evaluate(() => window.__avatarSpoken || []);
+  if (spoken.length) {
+    throw new Error(`The avatar spoke: ${JSON.stringify(spoken)}.`);
+  }
+});
+
+Then(/^the avatar should say aloud "([^"]*)"(?: within (\d+) seconds?)?$/, { timeout: 120 * 1000 }, async function (text, wait) {
+  await this.page.waitForFunction((expected) => (window.__avatarSpoken || [])
+    .some((said) => said.includes(expected)), text, { timeout: seconds(wait, 30) });
+});
+
+Then(/^the avatar's caption should say "([^"]*)"(?: within (\d+) seconds?)?$/, { timeout: 120 * 1000 }, async function (text, wait) {
+  await this.page.waitForFunction((expected) => {
+    const caption = document.querySelector('.ai-avatar-caption[aria-live]');
+    return Boolean(caption && !caption.hidden && caption.textContent.includes(expected));
+  }, text, { timeout: seconds(wait, 30) });
+});
+
 // The person's choices for the chat, kept on their account, are forgotten,
 // so a scenario starts with the defaults.
 Given(/^my choices for the chat are forgotten$/, async function () {
