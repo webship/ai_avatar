@@ -219,6 +219,8 @@
   /**
    * Whether this person wants the avatar free on the page: "yes", "no" or "".
    *
+   * Their account comes first, then this browser.
+   *
    * @param {string} id
    *   The avatar.
    *
@@ -226,11 +228,15 @@
    *   What they last chose, or an empty string.
    */
   function storedFree(id) {
-    return stored('aiAvatarFree', id);
+    const account = Drupal.aiAvatarChoices
+      ? Drupal.aiAvatarChoices.get(`free.${id}`)
+      : '';
+    return account || stored('aiAvatarFree', id);
   }
 
   /**
-   * Remembers whether this person wants the avatar free on the page.
+   * Remembers whether this person wants the avatar free on the page, in this
+   * browser and on their account.
    *
    * @param {string} id
    *   The avatar.
@@ -239,6 +245,9 @@
    */
   function storeFree(id, free) {
     store('aiAvatarFree', id, free ? 'yes' : 'no');
+    if (Drupal.aiAvatarChoices) {
+      Drupal.aiAvatarChoices.set(`free.${id}`, free ? 'yes' : 'no');
+    }
   }
 
   /**

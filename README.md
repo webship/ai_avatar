@@ -62,8 +62,13 @@ avatar's chat or an AI Assistant's alike:
 - A menu: **New chat** (it asks first; a chat with a thread on the server
   starts a new one there, an avatar's chat is cleared in the browser) and, for
   the docked placement, **Show it as** a sidebar, wide or floating, or **Hide
-  the chat** behind a round button at the bottom of the page. A floating panel
-  is moved by its header. Each browser remembers how its person left it.
+  the chat** behind a round button with the avatar's face at the bottom of the
+  page. A floating panel is moved by its header. On a narrow screen (under
+  768 pixels, a phone) the panel starts hidden behind that button, so the page
+  stays usable. How the person left it, for wide and for narrow screens, and
+  whether their avatar flies free, are kept on their account (Drupal's user
+  data, through `/ai-avatar/choices`) and in their browser, so the choice
+  follows them to every device.
 - What to ask first, on an empty conversation, and quick replies under the
   chat, from the block's **Conversation** settings: conversation starters (a
   click puts the words in the message box), a vocabulary whose top terms are

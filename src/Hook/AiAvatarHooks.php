@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\ai_avatar\Hook;
 
+use Drupal\ai_avatar\AvatarChoices;
 use Drupal\ai_avatar\AvatarVoice;
 use Drupal\ai_avatar\ChatPanel;
 use Drupal\avatar\AvatarBuilder;
@@ -48,6 +49,7 @@ final class AiAvatarHooks {
     private readonly ChatPanel $chatPanel,
     private readonly AvatarVoice $voice,
     private readonly LibraryDiscoveryInterface $libraryDiscovery,
+    private readonly AvatarChoices $choices,
   ) {}
 
   /**
@@ -433,6 +435,13 @@ final class AiAvatarHooks {
   public function deepChatBlockViewAlter(array &$build, BlockPluginInterface $block): void {
     $configuration = $block->getConfiguration();
     $cache = CacheableMetadata::createFromRenderArray($build);
+    // How the person likes the panel and the avatar, kept on their account.
+    if (in_array($configuration['placement'] ?? '', self::PANEL_PLACEMENTS, TRUE) || ($configuration['chat_processor_plugin'] ?? '') === 'ai_avatar') {
+      $choices = $this->choices->settings($cache);
+      if ($choices) {
+        $build['#attached']['drupalSettings']['aiAvatarChoices'] = $choices;
+      }
+    }
     if (in_array($configuration['placement'] ?? '', self::PANEL_PLACEMENTS, TRUE)) {
       $build['#attached']['library'][] = 'ai_avatar/chatbot_inline';
       $build['#attached']['library'][] = 'ai_avatar/panel';

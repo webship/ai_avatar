@@ -27,3 +27,13 @@ ai_avatar.action:
     parameters:
       avatar:
         type: 'entity:avatar'
+
+ai_avatar.choices:
+  path: '/ai-avatar/choices'
+  defaults:
+    _controller: '\Drupal\ai_avatar\Controller\AvatarChoicesController::save'
+  methods: [POST, DELETE]
+  requirements:
+    _permission: 'talk to avatars'
+    _user_is_logged_in: 'TRUE'
+    _csrf_request_header_token: 'TRUE'

@@ -11,11 +11,15 @@
  * behind a button), the starters and topics set on the block on an empty
  * conversation (a click puts the words in the message box), its quick
  * replies under the chat (a click sends them), and three dots on the send
- * button while the answer is on its way. How the panel is shown is kept per
- * browser.
+ * button while the answer is on its way. How the panel is shown is kept on
+ * the person's account and in the browser, for wide and for narrow screens:
+ * on a narrow screen (a phone) the panel starts hidden behind its button with
+ * the avatar's face, so the page stays usable.
  */
 ((Drupal, drupalSettings, once) => {
   const VIEWS = ['sidebar', 'wide', 'float', 'closed'];
+  // Under this width the page has no room beside the panel.
+  const NARROW = '(max-width: 767.98px)';
   // Links in an answer go to web, mail and phone addresses and to this site.
   const SAFE_LINK = /^(https?:|mailto:|tel:|#|\/(?!\/))/i;
 
@@ -139,7 +143,9 @@
     constructor(container, wrapper, settings) {
       this.container = container;
       this.settings = settings;
-      this.key = `ai_avatar.panel.${wrapper.dataset.aiAvatarPanel}`;
+      this.block = wrapper.dataset.aiAvatarPanel;
+      this.key = `ai_avatar.panel.${this.block}`;
+      this.narrow = window.matchMedia(NARROW).matches;
       this.chat = container.querySelector('deep-chat');
       this.title = (
         container.querySelector('.ai-chat-panel__title') || { textContent: '' }
@@ -153,7 +159,7 @@
       this.suggested = false;
       this.wireMenu();
       if (this.docked) {
-        this.setView(recall(`${this.key}.view`) || 'sidebar', false);
+        this.setView(this.chosenView(), false);
         this.wireDrag();
       }
       this.buildQuickReplies();
@@ -239,6 +245,28 @@
       }
     }
 
+    /**
+     * The view the person chose for this kind of screen, or the default.
+     *
+     * Their account comes first, then this browser; with no choice, the panel
+     * is a sidebar on a wide screen and hidden behind its button on a narrow
+     * one.
+     *
+     * @return {string}
+     *   A view.
+     */
+    chosenView() {
+      const kind = this.narrow ? 'narrow' : 'view';
+      const account = Drupal.aiAvatarChoices
+        ? Drupal.aiAvatarChoices.get(`${kind}.${this.block}`)
+        : '';
+      const chosen = account || recall(`${this.key}.${kind}`);
+      if (VIEWS.includes(chosen)) {
+        return chosen;
+      }
+      return this.narrow ? 'closed' : 'sidebar';
+    }
+
     // How the panel is shown: a sidebar, wide, floating, or hidden.
     setView(view, keep = true) {
       if (!this.docked || !VIEWS.includes(view)) {
@@ -271,7 +299,11 @@
         this.placeFloating();
       }
       if (keep) {
-        remember(`${this.key}.view`, view);
+        const kind = this.narrow ? 'narrow' : 'view';
+        remember(`${this.key}.${kind}`, view);
+        if (Drupal.aiAvatarChoices) {
+          Drupal.aiAvatarChoices.set(`${kind}.${this.block}`, view);
+        }
         if (view !== 'closed') {
           remember(`${this.key}.open`, view);
         }

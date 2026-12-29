@@ -1,3 +1,11 @@
+choices:
+  version: VERSION
+  js:
+    js/choices.js: {}
+  dependencies:
+    - core/drupal
+    - core/drupalSettings
+
 chatbot:
   version: VERSION
   js:
@@ -9,6 +17,7 @@ chatbot:
     - core/drupal
     - core/drupalSettings
     - avatar/ear
+    - ai_avatar/choices
 
 chatbot_inline:
   version: VERSION
@@ -27,6 +36,7 @@ panel:
     - core/drupal
     - core/drupalSettings
     - core/once
+    - ai_avatar/choices
 
 assistant:
   version: VERSION

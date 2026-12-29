@@ -9,6 +9,7 @@ Feature: The avatar is the face of the Drupal AI chatbot
 
   Background:
     Given I am a logged in user with the "Avatar talker" user
+      And my choices for the chat are forgotten
      When I go to "/user"
      Then the avatar chatbot should be ready within 60 seconds
 

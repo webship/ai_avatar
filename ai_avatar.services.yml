@@ -32,3 +32,7 @@ services:
     class: Drupal\ai_avatar\AvatarActions
     autowire: true
   Drupal\ai_avatar\AvatarActions: '@ai_avatar.actions'
+  ai_avatar.choices:
+    class: Drupal\ai_avatar\AvatarChoices
+    autowire: true
+  Drupal\ai_avatar\AvatarChoices: '@ai_avatar.choices'

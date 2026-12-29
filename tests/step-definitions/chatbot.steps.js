@@ -175,6 +175,36 @@ Then(/^the chat panel should be hidden behind its button$/, async function () {
   }, null, { timeout: 5000 });
 });
 
+Then(/^the chat panel's button should show the avatar's face$/, async function () {
+  await this.page.waitForFunction(() => {
+    const face = document.querySelector('.ai-chat-panel__launcher img.ai-avatar__face');
+    return Boolean(face && face.complete && face.naturalWidth > 0);
+  }, null, { timeout: 10000 });
+});
+
+// The person's choices for the chat, kept on their account, are forgotten,
+// so a scenario starts with the defaults.
+Given(/^my choices for the chat are forgotten$/, async function () {
+  const status = await this.page.evaluate(async () => {
+    const token = await (await fetch('/session/token', { credentials: 'same-origin' })).text();
+    const response = await fetch('/ai-avatar/choices', {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: { 'X-CSRF-Token': token },
+    });
+    return response.status;
+  });
+  if (status !== 200) {
+    throw new Error(`The site answered ${status} when asked to forget the choices.`);
+  }
+});
+
+// The choices the person made reached their account (js/choices.js).
+Then(/^my choices should be kept on my account$/, async function () {
+  await this.page.waitForFunction(() => Boolean(window.Drupal && Drupal.aiAvatarChoices
+    && !Drupal.aiAvatarChoices.saving()), null, { timeout: 10000 });
+});
+
 When(/^I open the chat panel from its button$/, async function () {
   await this.page.locator('.ai-chat-panel__launcher').click();
 });
