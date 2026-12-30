@@ -117,7 +117,9 @@ without the flight, and without the wave.
 Free on the page, it rests in a bottom corner, beside the chat and never on
 it, and it moves only when an answer sends it to a place or people drag it.
 It goes to the other corner when the keyboard focus reaches what it covers,
-and on a narrow window it rests as a small bubble. It is a button: Enter,
+and it moves off a button, link, form field or open dialog that comes under it
+while the page changes (a scroll, a dialog that opens, new content). On a
+narrow window it rests as a small bubble. It is a button: Enter,
 Space or a tap lands it, and so does Escape.
 
 The chatbot does not pass uploaded files to chat processors yet, so camera

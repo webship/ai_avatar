@@ -30,6 +30,18 @@ Feature: The avatar is the face of the Drupal AI chatbot
     Then the avatar chatbot should be ready within 60 seconds
      And the avatar should start docked in the chat
 
+  Scenario: The free avatar moves off a button, a field and a dialog under it
+    When I press "Fly"
+    Then the avatar should be flying over the page within 20 seconds
+    When a button comes where the free avatar is
+    Then the free avatar should not cover it within 10 seconds
+    When a field comes where the free avatar is
+    Then the free avatar should not cover it within 10 seconds
+    When a dialog comes where the free avatar is
+    Then the free avatar should not cover it within 10 seconds
+    When I press "Land"
+    Then the avatar should be back in the chat within 10 seconds
+
   Scenario: The avatar waves once in a visit, not on every page
     Then the avatar should have greeted in this visit
     When I go to "/user"

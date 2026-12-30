@@ -346,6 +346,16 @@
   // How long a caption stays after the words end.
   const CAPTION_MS = 4000;
 
+  // What the free avatar never covers: what people click, type in or read in
+  // a dialog.
+  const CONTROLS =
+    'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [contenteditable="true"], [contenteditable=""]';
+  const DIALOGS =
+    'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"], .ui-dialog';
+  // Its own parts and its chat, which it keeps off in other ways.
+  const OWN =
+    '.ai-avatar-flyer, .ai-chat-panel, .chat-container, .ai-avatar-screen, .ai-avatar-caption';
+
   /**
    * Returns the places of the page the avatar can fly to.
    *
@@ -2119,8 +2129,135 @@
       const margin = width < 120 ? 16 : 32;
       const x =
         this.corner === 'left' ? margin : window.innerWidth - width - margin;
-      const spot = this.clear(x, window.innerHeight - height - 24);
+      let spot = this.clear(x, window.innerHeight - height - 24);
+      if (this.blocking(spot.x, spot.y)) {
+        spot = this.freeSpot(spot.x, spot.y);
+      }
       return this.flyTo(spot.x, spot.y);
+    }
+
+    /**
+     * How many controls and dialogs of the page the avatar would cover.
+     *
+     * @param {number} x
+     *   The left of the avatar, in pixels.
+     * @param {number} y
+     *   The top of the avatar, in pixels.
+     *
+     * @return {number}
+     *   The controls and dialogs under it.
+     */
+    blocking(x, y) {
+      const width = this.flyer.offsetWidth;
+      const height = this.flyer.offsetHeight;
+      const gap = 4;
+      let count = 0;
+      document
+        .querySelectorAll(`${CONTROLS}, ${DIALOGS}`)
+        .forEach((element) => {
+          if (element.closest(OWN)) {
+            return;
+          }
+          const box = element.getBoundingClientRect();
+          if (
+            box.width > 0 &&
+            box.height > 0 &&
+            box.left < x + width + gap &&
+            box.right > x - gap &&
+            box.top < y + height + gap &&
+            box.bottom > y - gap &&
+            element.checkVisibility()
+          ) {
+            count += 1;
+          }
+        });
+      return count;
+    }
+
+    /**
+     * Finds a place of the window where the avatar covers nothing to use.
+     *
+     * It tries the bottom corners first, then the top ones, then places
+     * across the window, the nearest first; off the chat, always.
+     *
+     * @param {number} x
+     *   The left of the avatar now, in pixels.
+     * @param {number} y
+     *   The top of the avatar now, in pixels.
+     *
+     * @return {{x: number, y: number}}
+     *   The place that covers the fewest controls.
+     */
+    freeSpot(x, y) {
+      const width = this.flyer.offsetWidth;
+      const height = this.flyer.offsetHeight;
+      const margin = width < 120 ? 16 : 32;
+      const right = window.innerWidth - width - margin;
+      const bottom = window.innerHeight - height - 24;
+      const top =
+        (parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            '--drupal-displace-offset-top',
+          ),
+        ) || 0) + 16;
+      const corners = [
+        [right, bottom],
+        [margin, bottom],
+        [right, top],
+        [margin, top],
+      ];
+      const across = [];
+      const stepX = Math.max(40, width / 2);
+      const stepY = Math.max(40, height / 2);
+      for (let left = margin; left <= right; left += stepX) {
+        for (let up = top; up <= bottom; up += stepY) {
+          across.push([left, up]);
+        }
+      }
+      across.sort(
+        (a, b) =>
+          Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y),
+      );
+      let best = null;
+      [...corners, ...across].some(([left, up]) => {
+        const spot = this.clear(left, up);
+        const covered = this.blocking(spot.x, spot.y);
+        if (!best || covered < best.covered) {
+          best = { ...spot, covered };
+        }
+        return covered === 0;
+      });
+      return best || { x, y };
+    }
+
+    /**
+     * Checks a moment later that the free avatar covers nothing to use.
+     */
+    checkSoon() {
+      clearTimeout(this.offTimer);
+      this.offTimer = setTimeout(() => this.keepOffControls(), 250);
+    }
+
+    /**
+     * Moves the free avatar off what the person may use under it.
+     *
+     * Not while it explains a part of the page, is dragged or flies.
+     */
+    keepOffControls() {
+      const { flyer } = this;
+      if (!flyer || this.dragging || this.explanation || this.flyingNow) {
+        return;
+      }
+      const x = flyer.offsetLeft;
+      const y = flyer.offsetTop;
+      if (!this.blocking(x, y)) {
+        return;
+      }
+      const spot = this.freeSpot(x, y);
+      if (spot.x !== x || spot.y !== y) {
+        this.resting = false;
+        this.flyTo(spot.x, spot.y);
+      }
     }
 
     /**
@@ -2148,6 +2285,33 @@
       };
       window.addEventListener('resize', fit);
       window.addEventListener('orientationchange', fit);
+      // While the page changes (a scroll, a dialog that opens, new content),
+      // it moves off what comes under it, a moment after the change.
+      const soon = () => this.checkSoon();
+      window.addEventListener('scroll', soon, { passive: true });
+      new MutationObserver((changes) => {
+        if (
+          this.flyer &&
+          changes.some(
+            (change) =>
+              !(change.target instanceof Element) ||
+              !change.target.closest(OWN),
+          )
+        ) {
+          soon();
+        }
+      }).observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: [
+          'open',
+          'hidden',
+          'aria-hidden',
+          'aria-modal',
+          'class',
+        ],
+      });
       document.addEventListener('focusin', (event) => {
         const { flyer } = this;
         const { target } = event;
@@ -2218,6 +2382,8 @@
       const distance = Math.hypot(left - startLeft, top - startTop);
       if (reducedMotion() || distance < 4) {
         this.flight = (this.flight || 0) + 1;
+        this.flyingNow = false;
+        delete flyer.dataset.flying;
         flyer.style.left = `${left}px`;
         flyer.style.top = `${top}px`;
         return Promise.resolve();
@@ -2228,6 +2394,8 @@
       const flight = (this.flight || 0) + 1;
       this.flight = flight;
       glide(true);
+      this.flyingNow = true;
+      flyer.dataset.flying = 'true';
       return new Promise((resolve) => {
         const start = performance.now();
         const step = (now) => {
@@ -2245,6 +2413,10 @@
             requestAnimationFrame(step);
           } else {
             glide(false);
+            this.flyingNow = false;
+            delete flyer.dataset.flying;
+            // What came under it while it flew.
+            this.checkSoon();
             resolve();
           }
         };

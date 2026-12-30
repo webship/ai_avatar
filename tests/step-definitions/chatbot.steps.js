@@ -226,6 +226,46 @@ Then(/^the avatar's caption should say "([^"]*)"(?: within (\d+) seconds?)?$/, {
   }, text, { timeout: seconds(wait, 30) });
 });
 
+// The page puts something to use right where the free avatar is.
+When(/^a (button|field|dialog) comes where the free avatar is$/, async function (kind) {
+  await this.page.evaluate((what) => {
+    const own = document.querySelector('.ai-avatar-flyer').getBoundingClientRect();
+    const element = document.createElement(what === 'field' ? 'input' : what);
+    if (what === 'field') {
+      element.setAttribute('aria-label', 'A test field');
+    } else {
+      element.textContent = what === 'dialog' ? 'A test dialog' : 'A test button';
+    }
+    if (what === 'dialog') {
+      element.setAttribute('open', '');
+    }
+    Object.assign(element.style, {
+      position: 'fixed',
+      margin: '0',
+      left: `${own.left + own.width / 4}px`,
+      top: `${own.top + own.height / 4}px`,
+      width: `${own.width / 2}px`,
+      height: `${own.height / 2}px`,
+      zIndex: '1',
+    });
+    element.className = 'ai-avatar-test-control';
+    document.body.append(element);
+  }, kind);
+});
+
+Then(/^the free avatar should not cover it(?: within (\d+) seconds?)?$/, async function (wait) {
+  await this.page.waitForFunction(() => {
+    const flyer = document.querySelector('.ai-avatar-flyer');
+    const control = document.querySelector('.ai-avatar-test-control');
+    // Where it settles, not where it passes.
+    if (!flyer || !control || flyer.dataset.flying) return false;
+    const a = flyer.getBoundingClientRect();
+    const b = control.getBoundingClientRect();
+    return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+  }, null, { timeout: seconds(wait, 10) });
+  await this.page.evaluate(() => document.querySelectorAll('.ai-avatar-test-control').forEach((e) => e.remove()));
+});
+
 // The person's choices for the chat, kept on their account, are forgotten,
 // so a scenario starts with the defaults.
 Given(/^my choices for the chat are forgotten$/, async function () {
