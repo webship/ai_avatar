@@ -499,7 +499,7 @@
         busy: () =>
           Boolean(
             this.speakingAi ||
-              (window.speechSynthesis && window.speechSynthesis.speaking),
+            (window.speechSynthesis && window.speechSynthesis.speaking),
           ),
         onPhrase: (text) => {
           if (typeof this.chat.submitUserMessage === 'function') {
@@ -1806,7 +1806,7 @@
      */
     chatLayer() {
       let layer = 0;
-      for (let node = this.chat; node && node !== document.body; ) {
+      for (let node = this.chat; node && node !== document.body;) {
         const z = parseInt(window.getComputedStyle(node).zIndex, 10);
         if (!Number.isNaN(z)) {
           layer = Math.max(layer, z);

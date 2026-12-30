@@ -305,12 +305,12 @@
 }
 .ai-avatar__chip[aria-pressed="true"] {
   color: #fff;
-  border-color: var(--gin-color-primary, #0074e0);
-  background: var(--gin-color-primary, #0074e0);
+  border-color: var(--admin-color-primary, var(--gin-color-primary, #0074e0));
+  background: var(--admin-color-primary, var(--gin-color-primary, #0074e0));
 }
 .ai-avatar__chip:focus-visible,
 .ai-avatar__color input:focus-visible {
-  outline: 2px solid var(--gin-color-primary, #0074e0);
+  outline: 2px solid var(--admin-color-primary, var(--gin-color-primary, #0074e0));
   outline-offset: 2px;
 }
 .ai-avatar__color {

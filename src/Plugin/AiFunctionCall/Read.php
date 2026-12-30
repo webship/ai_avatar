@@ -31,7 +31,7 @@ final class Read extends AvatarToolBase {
   /**
    * {@inheritdoc}
    */
-  public function execute(): void {
+  public function execute(?object $object = NULL): void {
     $turn = $this->turn();
     if (!$turn) {
       $this->setOutput('No avatar is talking right now.');

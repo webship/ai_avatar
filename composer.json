@@ -15,7 +15,7 @@
         }
     ],
     "require": {
-        "drupal/core": "^11.2 || ^12",
+        "drupal/core": "^11.5 || ^12",
         "drupal/avatar": "^1.0",
         "drupal/ai": "^1.5"
     },
